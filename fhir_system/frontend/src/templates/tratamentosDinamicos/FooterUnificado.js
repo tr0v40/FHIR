@@ -227,7 +227,7 @@ return (
 
     {/* FAIXA INFERIOR COM CNPJ */}
     <div className="footer-bottom">
-      Linca Telecomunicações Ltda — CNPJ: 03.376.788-0001/23
+      Linca Telecomunicações Ltda - CNPJ: 03.376.788-0001/23 R. Mal. Deodoro, 1606 - Centro, Foz do Iguaçu - PR, 85851-030
     </div>
 
   </footer>

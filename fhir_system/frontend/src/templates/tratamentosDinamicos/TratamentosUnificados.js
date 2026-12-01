@@ -5,10 +5,12 @@ import FooterUnificado from './FooterUnificado';
 import './TratamentosDinamicos.css';
 import './TratamentosUnificados.css';
 import FiltrosDinamicos from './FiltrosDinamicos';
-
+import { consolidarTratamentosV4 } from './consolidarTratamentosV4';
+import TratamentoCardV4 from './TratamentoCardV4';
+import './TratamentosUnificadosV4.css';
 const DJANGO_BASE = process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:8000' : '';
 const api = axios.create({ baseURL: `${DJANGO_BASE}/api`, timeout: 60000 });
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 50;
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const number = value => {
   if (value === null || value === undefined || value === '') return null;
@@ -69,27 +71,71 @@ const criarFiltrosIniciais = () => ({
 
 // Imagens publicadas pelo Django. A sequência se repete a cada seis banners.
 const BANNER_BASE = `${DJANGO_BASE}/static/img`;
-const BANNERS_V3 = [
-  { desktop: 'cuide_de_sua_saude.png', mobile: 'cuide_saude_crianca_mobile.png', href: 'https://www.telix.inf.br/paciente-bem-informado' },
-  { desktop: 'banner_familia.png', mobile: 'banner_footer_mobile.png', href: 'https://api.whatsapp.com/send/?text=Vi+esse+site+sobre+compara%C3%A7%C3%A3o+de+tratamentos+de+sa%C3%BAde+e+achei+que+voc%C3%AA+poderia+gostar.%0A%0Ahttps%3A%2F%2Fwww.telix.inf.br%2F' },
-  { desktop: 'ver_eficacia_de_outros_tratamentos_v1.png', mobile: 'ver_eficacia_tratamentos_mobile.png', href: 'https://tratamentos.telix.inf.br/home/' },
-  { desktop: 'cuida_da_sua_saude.png', mobile: 'cuide_saude_crianca_mobile.png', href: 'https://www.telix.inf.br/paciente-bem-informado' },
-  { desktop: 'voce_conhece_alguem_que_precisa_desse conteudo.png', mobile: 'banner mobile.png', href: 'https://api.whatsapp.com/send/?text=Vi+esse+site+sobre+compara%C3%A7%C3%A3o+de+tratamentos+de+sa%C3%BAde+e+achei+que+voc%C3%AA+poderia+gostar.%0A%0Ahttps%3A%2F%2Fwww.telix.inf.br%2F' },
-  { desktop: 'ver_eficacia_tratamentos_.png', mobile: 'eficacia_tratamentos_mobile.png', href: 'https://tratamentos.telix.inf.br/home/' },
+const BANNERS_V4 = [
+    {
+        desktop: 'ver_eficacia_tratamentos_v1.png',
+        mobile: 'ver_eficacia_tratamentos_mobile_v1.png',
+        href: 'https://www.telix.inf.br/condicoes-de-saude',
+    },
+    {
+        desktop: 'banner_wpp_.png',
+        mobile: 'banner_footer_mobile_v1.png',
+        href: 'https://api.whatsapp.com/send/?text=Vi+esse+site+sobre+compara%C3%A7%C3%A3o+de+tratamentos+de+sa%C3%BAde+e+achei+que+voc%C3%AA+poderia+gostar.%0A%0Ahttps%3A%2F%2Fwww.telix.inf.br%2F',
+    },
+    {
+        desktop: 'ver_eficacia_de_outros_tratamentos_v1.png',
+        mobile: 'ver_eficacia_tratamentos_mobile.png',
+        href: 'https://www.telix.inf.br/condicoes-de-saude',
+    },
+    {
+        desktop: 'banner familia.png',
+        mobile: 'banner mobile.png',
+        href: 'https://www.telix.inf.br/paciente-bem-informado',
+    },
 ];
 
-function BannerListaV3({ posicao }) {
-  if (posicao < 5 || posicao % 10 !== 5) return null;
-  const banner = BANNERS_V3[Math.floor((posicao - 5) / 10) % BANNERS_V3.length];
-  const imagem = arquivo => `${BANNER_BASE}/${encodeURIComponent(arquivo)}`;
-  return (
-    <a className="unificados-banner-v3" href={banner.href} target="_blank" rel="noopener noreferrer" aria-label="Conheça mais conteúdos da Telix">
-      <picture>
-        <source media="(max-width: 768px)" srcSet={imagem(banner.mobile)} />
-        <img src={imagem(banner.desktop)} alt="Conteúdo informativo Telix" loading="lazy" />
-      </picture>
-    </a>
-  );
+function BannerListaV4({ posicao }) {
+
+    // Exibe após o 5º, 15º, 25º, 35º...
+    if (posicao < 5 || (posicao - 5) % 10 !== 0) {
+        return null;
+    }
+
+    // Repete a sequência dos quatro banners
+    const indice =
+        Math.floor((posicao - 5) / 10) % BANNERS_V4.length;
+
+    const banner = BANNERS_V4[indice];
+
+    const desktop =
+        `${DJANGO_BASE}/static/img/${encodeURIComponent(banner.desktop)}`;
+
+    const mobile =
+        `${DJANGO_BASE}/static/img/${encodeURIComponent(banner.mobile)}`;
+
+    return (
+        <a
+            href={banner.href}
+            className="v4-lista-banner"
+            data-banner-position={posicao}
+        >
+            <picture>
+
+                <source
+                    media="(max-width: 768px)"
+                    srcSet={mobile}
+                />
+
+                <img
+                    src={desktop}
+                    alt="Conteúdo Telix"
+                    className="v4-lista-banner-imagem"
+                    loading="lazy"
+                />
+
+            </picture>
+        </a>
+    );
 }
 
 export default function TratamentosUnificados() {
@@ -147,6 +193,60 @@ export default function TratamentosUnificados() {
     return () => controller.abort();
   }, [condicaoSlug]);
 
+
+// =====================================================
+// CONSOLIDAÇÃO DINÂMICA DOS TRATAMENTOS V4
+// =====================================================
+
+const tratamentosV4 = useMemo(() => {
+    return consolidarTratamentosV4(
+        data?.segmentos || []
+    );
+}, [data]);
+
+// Validação temporária dos dados consolidados
+useEffect(() => {
+
+    if (!data) return;
+
+    console.log(
+        'CONDIÇÃO DE SAÚDE:',
+        condicaoSlug
+    );
+
+    console.log(
+        'TOTAL DE TRATAMENTOS V4:',
+        tratamentosV4.length
+    );
+
+    console.table(
+        tratamentosV4.map(card => ({
+            ID: card.id,
+            Tratamento: card.tratamento.nome,
+
+            Melhora_Otimo:
+                card.eficacias.melhora_duradoura.otimo?.max_str ?? '—',
+
+            Melhora_Bom:
+                card.eficacias.melhora_duradoura.bom?.max_str ?? '—',
+
+            Crise_Otimo:
+                card.eficacias.crise.otimo?.max_str ?? '—',
+
+            Crise_Bom:
+                card.eficacias.crise.bom?.max_str ?? '—',
+
+            Rigor: card.indicadores.rigor,
+            Participantes: card.indicadores.participantes,
+            Contraindicacoes: card.indicadores.total_contraindicacoes,
+            Reacoes: card.indicadores.total_reacoes_adversas,
+            Risco: card.indicadores.risco_reacao_adversa_str,
+        }))
+    );
+
+}, [data, tratamentosV4, condicaoSlug]);
+
+
   const allItems = useMemo(() => (data?.segmentos || []).flatMap((segmento, groupIndex) =>
     (segmento.itens || []).filter(item => item?.tratamento).map((item, itemIndex) => ({
       ...item, segmento, groupIndex, itemIndex,
@@ -171,6 +271,125 @@ export default function TratamentosUnificados() {
 
   const { publico, contraindicacoes: excluirContra, ordenarCaracteristica: criterio,
     ordemCaracteristica: ordem } = filtrosAplicados;
+
+  // =====================================================
+  // FILTROS E ORDENAÇÃO DA LISTA CONSOLIDADA V4
+  // =====================================================
+
+  const tratamentosFiltradosV4 = useMemo(() => {
+
+      const excluded = new Set(
+          excluirContra.map(normalize)
+      );
+
+      const items = tratamentosV4.filter(card => {
+
+          const t = card.tratamento;
+
+          // Filtro por público
+          if (
+              publico !== 'todos' &&
+              !yes(t[publicFields[publico]])
+          ) {
+              return false;
+          }
+
+          // Filtro por contraindicações
+          return !contraindications(t).some(
+              c => excluded.has(normalize(c))
+          );
+
+      });
+
+      const obterValor = card => {
+
+          const t = card.tratamento;
+          const indicadores = card.indicadores || {};
+
+          switch (criterio) {
+
+              case 'custo':
+                  return number(t.custo_medicamento);
+
+              case 'prazo':
+                  return durationMinutes(t);
+
+              case 'risco':
+                  return number(
+                      indicadores.risco_reacao_adversa
+                  );
+
+              case 'rigor':
+                  return number(indicadores.rigor);
+
+              case 'participantes':
+                  return number(indicadores.participantes);
+
+              case 'contraindicacoes':
+                  return number(
+                      indicadores.total_contraindicacoes
+                  );
+
+              case 'reacoes':
+                  return number(
+                      indicadores.total_reacoes_adversas
+                  );
+
+              case 'eficacia': {
+
+                  const valores = [
+                      card.eficacias.crise.bom?.max,
+                      card.eficacias.crise.otimo?.max,
+                      card.eficacias.melhora_duradoura.bom?.max,
+                      card.eficacias.melhora_duradoura.otimo?.max,
+                  ]
+                      .map(number)
+                      .filter(valor => valor !== null);
+
+                  return valores.length
+                      ? Math.max(...valores)
+                      : null;
+              }
+
+              default:
+                  return null;
+          }
+      };
+
+      if (criterio !== 'nenhuma') {
+
+          const direction = ordem === 'asc' ? 1 : -1;
+
+          items.sort((a, b) => {
+
+              const x = obterValor(a);
+              const y = obterValor(b);
+
+              if (x === null && y === null) return 0;
+              if (x === null) return 1;
+              if (y === null) return -1;
+
+              return (x - y) * direction;
+
+          });
+
+      }
+
+      return items;
+
+  }, [
+      tratamentosV4,
+      publico,
+      excluirContra,
+      criterio,
+      ordem,
+  ]);
+
+  const totalV4 = tratamentosFiltradosV4.length;
+
+  const tratamentosVisiveisV4 =
+      tratamentosFiltradosV4.slice(0, visiveis);
+
 
   const filteredGroups = useMemo(() => (data?.segmentos || []).map(segmento => {
     const excluded = new Set(excluirContra.map(normalize));
@@ -245,26 +464,17 @@ export default function TratamentosUnificados() {
 
   return (
     <div className="tratamentos-page tratamentos-dinamicos-page tratamentos-unificados-page" id="topo">
-      <div className="unificados-faixa-topo">A plataforma do paciente bem informado</div>
+      <div className="unificados-faixa-topo">Conheça opções de tratamentos de saúde</div>
       <header className="unificados-cabecalho">
         <a className="unificados-marca" href="https://tratamentos.telix.inf.br/home/" aria-label="Telix - página inicial">
           <img src="/static/logo.png" alt="Telix Logo" className="unificados-logo-imagem" />
         </a>
         <div className="unificados-apresentacao">
           <h1>{resumo.titulo}</h1>
-          <p>Classificados por tipo de benefício obtido pelos pacientes com o uso dos tratamentos, com base em pesquisas científicas.</p>
+          <p>Lista interativa de ordenações e filtros avançados</p>
           <p className="unificados-resumo">Grupo: <strong>{resumo.grupo}</strong> · Ordenação: <strong>{resumo.ordenacao}</strong> · Contraindicações: <strong>{excluirContra.length ? excluirContra.join(', ') : 'Nenhuma'}</strong></p>
         </div>
       </header>
-      {!loading && !error && anchors.length > 0 && (
-        <nav className="unificados-ancoras" aria-label="Navegar pelos benefícios">
-          {anchors.map((segmento, index) => (
-            <button type="button" key={segmento.slug} className={activeTab === segmento.slug || (!activeTab && index === 0) ? 'ativo' : ''} onClick={() => scrollToGroup(segmento.slug)}>
-              {segmento.nome}
-            </button>
-          ))}
-        </nav>
-      )}
       <main className="tratamentos-layout unificados-layout">
         <div className="sidebar unificados-sidebar">
           <FiltrosDinamicos
@@ -275,130 +485,142 @@ export default function TratamentosUnificados() {
             contraOpcoes={contraOpcoes}
           />
         </div>
-        <section className="conteudo">
-          {loading ? <p>Carregando tratamentos...</p> : error ? <p role="alert">{error}</p> : <>
-            <p className="unificados-total">{total} resultados nos benefícios publicados</p>
-            {filteredGroups.map(({ segmento, items }) => {
-              const visible = items.filter(item => shownKeys.has(item.key));
-              return <section className="unificados-grupo" key={segmento.slug} id={`beneficio-${segmento.slug}`}>
-                <div className="unificados-grupo-cabecalho">
-                  <div><h2>Benefício: {segmento.nome}</h2><p>Tratamentos deste benefício, organizados conforme os filtros selecionados.</p></div>
-                  <strong>Tratamentos: {items.length}</strong>
-                </div>
-                {visible.length === 0 && items.length === 0 && <p>Nenhum tratamento corresponde aos filtros nesta seção.</p>}
-                <div className="tratamentos-list">
-                  {visible.map(item => {
-                    const t = item.tratamento;
-                    const min = number(item.min), max = number(item.max);
-                    const width = Math.max(0, Math.min(100, max ?? 0));
-                    const preco = number(t.custo_medicamento);
-                    const riscoValor = risk.get(Number(t.id));
-                    const href = `${DJANGO_BASE}/tratamentos-v2/${encodeURIComponent(condicaoSlug)}/${encodeURIComponent(t.slug)}/?ef=${encodeURIComponent(segmento.slug_filtro_react || segmento.slug)}`;
-                    return <React.Fragment key={item.key}>
-                      
-                    <article
-                      className="tratamento-card"
-                      role="link"
-                      tabIndex={0}
-                      aria-label={`Ver detalhes de ${t.nome}`}
-                      onClick={(event) => {
-                        if (event.target.closest('a, button')) return;
-                        window.location.assign(href);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
+<section className="conteudo">
 
-                        if (event.key === 'Enter') {
-                          window.location.assign(href);
-                        }
-                      }}
-                    >
+    {loading ? (
 
-                      <div className="tratamento-content">
-                        <div className="tratamento-imagem">
-                          {t.imagem && <img className="img-fluid" src={imageSrc(t.imagem)} alt={t.nome || 'Tratamento'} loading="lazy" />}
+        <p>Carregando tratamentos...</p>
+
+    ) : error ? (
+
+        <p role="alert">{error}</p>
+
+    ) : (
+
+        <>
+
+
+            {totalV4 === 0 && (
+
+                <p>
+                    Nenhum tratamento corresponde
+                    aos filtros selecionados.
+                </p>
+
+            )}
+
+            <div
+    className={`v4-lista-tratamentos${visiveis < totalV4 ? ' v4-list-incomplete' : ''}`}
+>
+
+                {tratamentosVisiveisV4.map((card, index) => {
+
+                    const t = card.tratamento;
+
+                    const beneficios = [
+                        card.eficacias.crise.bom,
+                        card.eficacias.crise.otimo,
+                        card.eficacias.melhora_duradoura.bom,
+                        card.eficacias.melhora_duradoura.otimo,
+                    ];
+
+                    const beneficio = beneficios.find(
+                        item => item !== null
+                    );
+
+                    const segmentoDetalhe =
+                        data?.segmentos?.find(
+                            segmento =>
+                                segmento.slug ===
+                                beneficio?.beneficio_slug
+                        );
+
+                    const ef =
+                        segmentoDetalhe?.slug_filtro_react ||
+                        segmentoDetalhe?.slug;
+
+                    const detalhesUrl =
+                        `${DJANGO_BASE}/tratamentos-v2/` +
+                        `${encodeURIComponent(condicaoSlug)}/` +
+                        `${encodeURIComponent(t.slug)}/` +
+                        (ef
+                            ? `?ef=${encodeURIComponent(ef)}`
+                            : '');
+
+                    return (
+
+                  <React.Fragment key={card.tratamento.id}>
+
+                      <TratamentoCardV4
+                          card={card}
+                          detalhesUrl={detalhesUrl}
+                          iconeMelhora="/static/img/reducao_persistente_dos_sintomas.png"
+                          iconeCrise="/static/img/reduca_temporaria_lista.png"
+                      />
+
+                      <BannerListaV4
+                          posicao={index + 1}
+                      />
+
+                  </React.Fragment>
+
+                    ); 
+
+                    })}
+
+                    {visiveis < totalV4 && (
+                        <div className="v4-lista-paginacao">
+                            <button
+                                type="button"
+                                className="v4-lista-carregar-mais"
+                                onClick={() =>
+                                    setVisiveis(anterior => anterior + PAGE_SIZE)
+                                }
+                            >
+                                Ver mais
+                            </button>
                         </div>
-                        <div className="tratamento-info">
-                          <h3>{t.nome}</h3>
-                          {Array.isArray(t.tipo_tratamento) && t.tipo_tratamento.length > 0 && <p className="tipo-tratamento">{t.tipo_tratamento.map(x => x.nome).filter(Boolean).join(' • ')}</p>}
-                          <p><strong>Princípio ativo:</strong> {t.principio_ativo || 'ND'}</p>
-                          <p><strong>Fabricante:</strong> {t.fabricante || 'ND'}</p>
-                          <a className="btn mt-2 tratamento-details-btn" href={href}>ver detalhes <span>›</span></a>
-                          <p className="unificados-descricao-completa">{item.descricao_lista || t.descricao_lista || t.descricao}</p>
-                        </div>
-                          <div className="eficacia-container eficacia-v3" aria-label={`Eficácia de ${t.nome}`}>
+                    )}
 
-                          <div
-                            className="eficacia-bar-container"
-                            aria-label={`Intervalo de eficácia: ${
-                              min === null ? 'não informado' : percentage(min)
-                            } a ${percentage(max)}`}
-                          >
-                            {min !== null && max !== null && (
-                              <div
-                                className="efficacy-filled"
-                                style={{
-                                  left: `${Math.max(0, Math.min(100, min))}%`,
-                                  width:
-                                    Math.abs(max - min) < 0.000001
-                                      ? '6px'
-                                      : `${Math.max(
-                                          0,
-                                          Math.min(100, max) - Math.max(0, Math.min(100, min))
-                                        )}%`,
-                                  transform:
-                                    Math.abs(max - min) < 0.000001
-                                      ? 'translateX(-50%)'
-                                      : 'none'
-                                }}
-                              />
-                            )}
-
-                            {max !== null && (
-                              <div
-                                className="efficacy-marker"
-                                style={{
-                                  left: `${Math.max(0, Math.min(100, max))}%`
-                                }}
-                              />
-                            )}
-                          </div>
-
-                            <p className="eficacia-range"><span className="eficacia-min">{min === null ? 'ND' : min.toFixed(2).replace('.', ',')} a </span><span className="eficacia-max">{percentage(max)}</span></p>
-                            <div className="eficacia-legenda">
-                              <span>dos participantes tiveram o benefício</span>
-                              {iconeBeneficioV3(segmento) && (
-                                <img className="eficacia-legenda-icone v3-benefit-mini-icon" src={iconeBeneficioV3(segmento)} alt="" aria-hidden="true" loading="lazy" />
-                              )}
-                            </div>
-                            <div className="campo-variavel campo-variavel--stack">
-                              {criterio === 'custo' ? <><p className="prazo-title">Custo</p><p className="prazo-value">{money(preco)}</p></>
-                                : criterio === 'risco' ? <><p className="prazo-title">Risco de reação adversa</p><p className="prazo-value">{riscoValor == null ? 'ND' : percentage(riscoValor)}</p></>
-                                : <><p className="prazo-title">Prazo para efeito</p><p className="prazo-value">{t.prazo_efeito_min_formatado || 'ND'} a {t.prazo_efeito_max_formatado || 'ND'}</p></>}
-                            </div>
-                          </div>
-                      </div>
-                      </article>
-                      <BannerListaV3 posicao={posicoesVisiveis.get(item.key) || 0} />
-                    </React.Fragment>;
-                  })}
                 </div>
-              </section>;
-            })}
-            {total > visiveis && <div className="tratamentos-load-more-wrap">
-              <button type="button" className="tratamentos-load-more-btn" onClick={() => setVisiveis(v => v + PAGE_SIZE)}>Carregar mais</button>
-            </div>}
-            <button type="button" className="unificados-topo" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Voltar ao topo ↑</button>
-          </>}
-        </section>
+
+
+        </>
+
+    )}
+
+</section>
+
       </main>
-      <FooterUnificado condicaoNome={data?.condicao?.nome || ''} />
-      <div className="v3-health-fixed-bar" id="v3HealthFixedBar">
+
+      <FooterUnificado
+        condicaoNome={data?.condicao?.nome || ''}
+      />
+
+      <div
+        className="v3-health-fixed-bar"
+        id="v3HealthFixedBar"
+      >
         <div className="v3-health-fixed-bar-inner">
-          <a href="https://www.telix.inf.br/nao-se-automedique-entenda-os-riscos" className="v3-health-warning">Não se automedique</a>
-          <a href="https://www.telix.inf.br/marcar-consulta-com-medico" rel="noopener noreferrer" className="v3-health-consultation">Consulta online 24h</a>
+
+          <a
+            
+            className="v3-health-warning"
+          >
+            Não se automedique
+          </a>
+
+          <a
+            href="https://www.telix.inf.br/marcar-consulta-com-medico"
+            rel="noopener noreferrer"
+            className="v3-health-consultation"
+          >
+            Consulta online 24h
+          </a>
+
         </div>
       </div>
+
     </div>
   );
 }

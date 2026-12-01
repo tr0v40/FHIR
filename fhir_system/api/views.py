@@ -1,7 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.core.cache import cache
 from rest_framework import viewsets
-from django.db.models import Max, Count
+from django.db.models import Max, Count, Sum
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Case, When, Value, FloatField, F, ExpressionWrapper
@@ -487,17 +487,132 @@ class FooterEnglishTreatmentListsAPIView(APIView):
 
         return Response(data)
     
+def obter_indicadores_lista_v4(tratamentos_ids, condicao):
 
+    # =====================================================
+    # 1. EVIDÊNCIAS CLÍNICAS
+    # =====================================================
+
+    evidencias = (
+        EvidenciasClinicas.objects
+        .filter(
+            tratamento_id__in=tratamentos_ids,
+            condicao_saude_id=condicao.pk,
+        )
+        .values("tratamento_id")
+        .annotate(
+            participantes=Sum(
+                "numero_participantes",
+                filter=Q(numero_participantes__gte=0),
+            ),
+            rigor=Max(
+                "rigor_da_pesquisa",
+                filter=Q(
+                    rigor_da_pesquisa__gte=1,
+                    rigor_da_pesquisa__lte=7,
+                ),
+            ),
+        )
+    )
+
+    mapa_evidencias = {
+        registro["tratamento_id"]: registro
+        for registro in evidencias
+    }
+
+    # =====================================================
+    # 2. REAÇÕES ADVERSAS E RISCO MÁXIMO
+    # =====================================================
+
+    reacoes = (
+        DetalhesTratamentoReacaoAdversa.objects
+        .filter(
+            tratamento_id__in=tratamentos_ids,
+        )
+        .values("tratamento_id")
+        .annotate(
+            total_reacoes_adversas=Count("pk"),
+            risco_maximo=Max("reacao_max"),
+        )
+    )
+
+    mapa_reacoes = {
+        registro["tratamento_id"]: registro
+        for registro in reacoes
+    }
+
+    # =====================================================
+    # 3. CONTRAINDICAÇÕES
+    # =====================================================
+
+    contraindicacoes = (
+        DetalhesTratamentoResumo.objects
+        .filter(pk__in=tratamentos_ids)
+        .annotate(
+            total_contraindicacoes=Count(
+                "contraindicacoes",
+                distinct=True,
+            ),
+        )
+        .values("id", "total_contraindicacoes")
+    )
+
+    mapa_contraindicacoes = {
+        registro["id"]: registro["total_contraindicacoes"]
+        for registro in contraindicacoes
+    }
+
+    # =====================================================
+    # 4. CONSOLIDAÇÃO DOS INDICADORES
+    # =====================================================
+
+    indicadores = {}
+
+    for tratamento_id in tratamentos_ids:
+
+        evidencia = mapa_evidencias.get(tratamento_id, {})
+        reacao = mapa_reacoes.get(tratamento_id, {})
+
+        risco_maximo = reacao.get("risco_maximo")
+
+        indicadores[tratamento_id] = {
+            "rigor": evidencia.get("rigor"),
+
+            "participantes": evidencia.get("participantes"),
+
+            "total_contraindicacoes": (
+                mapa_contraindicacoes.get(tratamento_id, 0)
+            ),
+
+            "total_reacoes_adversas": (
+                reacao.get("total_reacoes_adversas", 0)
+            ),
+
+            "risco_reacao_adversa": (
+                float(risco_maximo)
+                if risco_maximo is not None
+                else None
+            ),
+
+            "risco_reacao_adversa_str": (
+                f"{risco_maximo:.2f}".replace(".", ",") + "%"
+                if risco_maximo is not None
+                else "—"
+            ),
+        }
+
+    return indicadores
 
 class ListaTratamentosUnificadaAPIView(APIView):
     """
     API da lista unificada React.
 
-    Reutiliza a montagem dos segmentos utilizada
-    pela página oficial V3.
+    Reutiliza a montagem dos segmentos publicados
+    e disponibiliza os indicadores clínicos da V4.
     """
 
     def get(self, request):
+
         condicao_slug = (
             request.query_params.get("condicao_slug") or ""
         ).strip().lower()
@@ -530,9 +645,33 @@ class ListaTratamentosUnificadaAPIView(APIView):
             condicao,
         )
 
+        # =================================================
+        # IDENTIFICAR TODOS OS TRATAMENTOS ÚNICOS
+        # =================================================
+
+        tratamentos_ids = {
+            item["obj"].pk
+            for segmento in segmentos
+            for item in segmento["itens"]
+        }
+
+        # =================================================
+        # CARREGAR INDICADORES CLÍNICOS EM LOTE
+        # =================================================
+
+        indicadores = obter_indicadores_lista_v4(
+            tratamentos_ids,
+            condicao,
+        )
+
+        # =================================================
+        # SERIALIZAR OS SEGMENTOS
+        # =================================================
+
         resultado = []
 
         for segmento in segmentos:
+
             itens = segmento["itens"]
 
             tratamentos = [
@@ -554,16 +693,29 @@ class ListaTratamentosUnificadaAPIView(APIView):
                 itens,
                 dados_tratamentos,
             ):
+
+                tratamento_id = item["obj"].pk
+
                 itens_serializados.append({
                     "tratamento": dados,
+
                     "min": item["min"],
                     "max": item["max"],
+
                     "min_css": item["min_css"],
                     "max_css": item["max_css"],
                     "range_css": item["range_css"],
+
                     "min_str": item["min_str"],
                     "max_str": item["max_str"],
+
                     "descricao_lista": item["descricao_lista"],
+
+                    # NOVOS INDICADORES V4
+                    "indicadores": indicadores.get(
+                        tratamento_id,
+                        {},
+                    ),
                 })
 
             resultado.append({
@@ -571,14 +723,22 @@ class ListaTratamentosUnificadaAPIView(APIView):
                 "slug": segmento["slug"],
                 "ordem": segmento["ordem"],
                 "icone": segmento["icone"],
+
                 "qtd_tratamentos": len(itens_serializados),
+
                 "min": segmento["min"],
                 "max": segmento["max"],
+
                 "slug_filtro_react": (
                     segmento["slug_filtro_react"]
                 ),
+
                 "itens": itens_serializados,
             })
+
+        # =================================================
+        # RESPOSTA FINAL
+        # =================================================
 
         return Response({
             "condicao": {
@@ -586,9 +746,15 @@ class ListaTratamentosUnificadaAPIView(APIView):
                 "slug": condicao.slug,
                 "nome": condicao.nome,
             },
+
             "total_tratamentos": sum(
                 len(segmento["itens"])
                 for segmento in resultado
             ),
+
+            "total_tratamentos_unicos": len(
+                tratamentos_ids
+            ),
+
             "segmentos": resultado,
         })
