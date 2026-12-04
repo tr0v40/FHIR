@@ -6334,7 +6334,11 @@ body,
    DROPDOWNS - ABA TRATAMENTOS
    ===================================================== */
 
-#home-menu-treatment-treatment-input,
+#home-menu-treatment-treatment-input {
+    cursor: text;
+    background: #FFFFFF;
+}
+
 #home-menu-treatment-disease-input {
     cursor: pointer;
     background: #FFFFFF;
@@ -6628,15 +6632,14 @@ body,
             id="home-menu-treatment-treatment-wrap"
         >
 
-        <input
-            type="text"
-            id="home-menu-treatment-treatment-input"
-            placeholder="Selecione o tratamento"
-            aria-label="Selecione o tratamento"
-            aria-expanded="false"
-            readonly
-        >
-
+<input
+    type="search"
+    id="home-menu-treatment-treatment-input"
+    placeholder="Encontre o tratamento"
+    autocomplete="off"
+    aria-label="Encontre o tratamento"
+    aria-expanded="false"
+>
             <i
                 class="fa-solid fa-magnifying-glass"
                 aria-hidden="true"
@@ -9124,7 +9127,13 @@ function resetDisease() {
            FILTRAR TRATAMENTOS
            ----------------------------------------------------- */
 
-function filterTreatments() {
+function filterTreatments(resetSecondField) {
+
+    const search = normalizeText(treatmentInput.value);
+
+    if (resetSecondField) {
+        resetDisease();
+    }
 
     const treatmentsShown = new Set();
 
@@ -9132,13 +9141,11 @@ function filterTreatments() {
 
     const sortedOptions = [...treatmentOptions].sort(
         function (a, b) {
-
             return (a.dataset.label || "").localeCompare(
                 b.dataset.label || "",
                 "pt-BR",
                 { sensitivity: "base" }
             );
-
         }
     );
 
@@ -9153,22 +9160,24 @@ function filterTreatments() {
         const normalizedLabel = normalizeText(label);
 
         const matches =
-            normalizedLabel !== "" &&
-            !treatmentsShown.has(normalizedLabel);
+            search.length > 0 &&
+            normalizedLabel.includes(search) &&
+            !treatmentsShown.has(normalizedLabel) &&
+            visibleCount < 8;
 
         option.hidden = !matches;
 
         treatmentResults.appendChild(option);
 
         if (matches) {
-
             treatmentsShown.add(normalizedLabel);
-
             visibleCount++;
         }
     });
 
-    const open = visibleCount > 0;
+    const open =
+        search.length > 0 &&
+        visibleCount > 0;
 
     treatmentResults.hidden = !open;
 
@@ -9178,16 +9187,21 @@ function filterTreatments() {
     );
 }
 
+treatmentInput.addEventListener(
+    "input",
+    function () {
+        filterTreatments(true);
+    }
+);
 
-    treatmentInput.addEventListener(
-        "click",
-        filterTreatments
-    );
-
-    treatmentInput.addEventListener(
-        "focus",
-        filterTreatments
-    );
+treatmentInput.addEventListener(
+    "focus",
+    function () {
+        if (treatmentInput.value.trim()) {
+            filterTreatments(false);
+        }
+    }
+);
 
         /* -----------------------------------------------------
            SELECIONOU TRATAMENTO
