@@ -1,3 +1,4 @@
+
 from rest_framework import filters, mixins, viewsets
 from rest_framework.authentication import (
     SessionAuthentication,
@@ -120,7 +121,11 @@ class IntegracaoDetalhesTratamentoViewSet(
                 "descricao",
                 "quando_usar",
                 "custo_medicamento",
+                "link_para_compra_de_tratamento",
+                "especificacao_do_custo",
                 "alertas",
+                "especificacao_tecnica_para_pacientes",
+                "especificacao_tecnica_para_medicos",
             )
 
         return queryset.prefetch_related(
@@ -211,6 +216,7 @@ class IntegracaoTreatmentsUSAViewSet(
 ):
     queryset = TreatmentsUSA.objects.all().order_by("id")
     serializer_class = IntegracaoTreatmentsUSASerializer
+
 
 class IntegracaoPaginaDetalheTratamentoViewSet(
     IntegracaoReadCreateUpdateBaseViewSet

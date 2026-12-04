@@ -97,41 +97,51 @@
 
 
 
-        <!-- PREÇO -->
+<!-- PREÇO -->
 
-        <div class="gd-buy-area">
+<div class="gd-buy-area">
 
-            {% if tratamento.custo_medicamento != None %}
+    {% if tratamento.custo_medicamento != None %}
 
-                <div class="gd-price">
+        <div class="gd-price">
 
-                    Valor:
+            Valor:
 
-                    <strong>
-                        R$ {{ tratamento.custo_medicamento|floatformat:2 }}
-                    </strong>
-
-                </div>
-
-            {% endif %}
-
-
-            {% if tratamento.link_para_compra_de_tratamento %}
-
-                <span class="gd-buy-button">
-                    Comprar
-                </span>
-
-            {% else %}
-
-                <span class="gd-no-buy">
-                    Compra indisponível
-                </span>
-
-            {% endif %}
+            <strong>
+                R$ {{ tratamento.custo_medicamento|floatformat:2 }}
+            </strong>
 
         </div>
 
+    {% endif %}
+
+
+    <!-- ESPECIFICAÇÃO DO CUSTO -->
+
+    {% if tratamento.especificacao_do_custo %}
+
+        <div class="gd-cost-specification">
+            ({{ tratamento.especificacao_do_custo }})
+        </div>
+
+    {% endif %}
+
+
+    {% if tratamento.link_para_compra_de_tratamento %}
+
+        <span class="gd-buy-button">
+            Comprar
+        </span>
+
+    {% else %}
+
+        <span class="gd-no-buy">
+            Compra indisponível
+        </span>
+
+    {% endif %}
+
+</div>
 
     </article>
 

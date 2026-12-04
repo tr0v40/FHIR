@@ -6317,7 +6317,41 @@ body,
         z-index: 10;
     }
 }
+/* Dropdown de doenças - Aba Tratamentos */
 
+#home-menu-treatment-disease-input {
+    cursor: pointer;
+    background: #FFFFFF;
+}
+
+#home-menu-treatment-disease-wrap
+.home-menu-treatment-disease-result {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+/* =====================================================
+   DROPDOWNS - ABA TRATAMENTOS
+   ===================================================== */
+
+#home-menu-treatment-treatment-input,
+#home-menu-treatment-disease-input {
+    cursor: pointer;
+    background: #FFFFFF;
+}
+
+#home-menu-treatment-treatment-results,
+#home-menu-treatment-disease-results {
+    max-height: 280px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.home-menu-treatment-treatment-result,
+.home-menu-treatment-disease-result {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
 
 </style>
 
@@ -6594,19 +6628,19 @@ body,
             id="home-menu-treatment-treatment-wrap"
         >
 
-            <input
-                type="search"
-                id="home-menu-treatment-treatment-input"
-                placeholder="Encontre o tratamento"
-                autocomplete="off"
-                aria-label="Encontre o tratamento"
-            >
+        <input
+            type="text"
+            id="home-menu-treatment-treatment-input"
+            placeholder="Selecione o tratamento"
+            aria-label="Selecione o tratamento"
+            aria-expanded="false"
+            readonly
+        >
 
             <i
                 class="fa-solid fa-magnifying-glass"
                 aria-hidden="true"
             ></i>
-
 
             <div
                 class="home-menu-treatment-flow-results"
@@ -6646,15 +6680,16 @@ body,
         >
 
             <input
-                type="search"
+                type="text"
                 id="home-menu-treatment-disease-input"
-                placeholder="Encontre a doença ou sintoma"
-                autocomplete="off"
-                aria-label="Encontre a doença ou sintoma"
+                placeholder="Selecione a doença ou sintoma"
+                aria-label="Selecione a doença ou sintoma"
+                aria-expanded="false"
+                readonly
             >
 
             <i
-                class="fa-solid fa-magnifying-glass"
+                class="fa-solid fa-chevron-down"
                 aria-hidden="true"
             ></i>
 
@@ -9089,116 +9124,70 @@ function resetDisease() {
            FILTRAR TRATAMENTOS
            ----------------------------------------------------- */
 
-        function filterTreatments(
-            resetSecondField
-        ) {
+function filterTreatments() {
 
-            const search =
-                normalizeText(
-                    treatmentInput.value
-                );
+    const treatmentsShown = new Set();
 
+    let visibleCount = 0;
 
-            if (resetSecondField) {
-                resetDisease();
-            }
+    const sortedOptions = [...treatmentOptions].sort(
+        function (a, b) {
 
-
-            /*
-             * tratamentos_home pode possuir o mesmo tratamento
-             * mais de uma vez, porque ele pode estar associado
-             * a várias condições.
-             *
-             * Portanto mostramos apenas uma ocorrência de cada
-             * tratamento no primeiro autocomplete.
-             */
-
-            const treatmentsShown =
-                new Set();
-
-            let visibleCount = 0;
-
-
-            treatmentOptions.forEach(
-                function (option) {
-
-                    const label =
-                        (
-                            option.dataset.label ||
-                            option.textContent ||
-                            ""
-                        ).trim();
-
-                    const normalizedLabel =
-                        normalizeText(label);
-
-
-                    const alreadyShown =
-                        treatmentsShown.has(
-                            normalizedLabel
-                        );
-
-
-                    const matches =
-                        search.length > 0 &&
-                        normalizedLabel.includes(
-                            search
-                        ) &&
-                        !alreadyShown &&
-                        visibleCount < 8;
-
-
-                    option.hidden = !matches;
-
-
-                    if (matches) {
-
-                        treatmentsShown.add(
-                            normalizedLabel
-                        );
-
-                        visibleCount++;
-                    }
-                }
+            return (a.dataset.label || "").localeCompare(
+                b.dataset.label || "",
+                "pt-BR",
+                { sensitivity: "base" }
             );
 
-
-            const open =
-                search.length > 0 &&
-                visibleCount > 0;
-
-
-            treatmentResults.hidden =
-                !open;
-
-
-            treatmentInput.setAttribute(
-                "aria-expanded",
-                open ? "true" : "false"
-            );
         }
+    );
+
+    sortedOptions.forEach(function (option) {
+
+        const label = (
+            option.dataset.label ||
+            option.textContent ||
+            ""
+        ).trim();
+
+        const normalizedLabel = normalizeText(label);
+
+        const matches =
+            normalizedLabel !== "" &&
+            !treatmentsShown.has(normalizedLabel);
+
+        option.hidden = !matches;
+
+        treatmentResults.appendChild(option);
+
+        if (matches) {
+
+            treatmentsShown.add(normalizedLabel);
+
+            visibleCount++;
+        }
+    });
+
+    const open = visibleCount > 0;
+
+    treatmentResults.hidden = !open;
+
+    treatmentInput.setAttribute(
+        "aria-expanded",
+        open ? "true" : "false"
+    );
+}
 
 
-        treatmentInput.addEventListener(
-            "input",
-            function () {
-                filterTreatments(true);
-            }
-        );
+    treatmentInput.addEventListener(
+        "click",
+        filterTreatments
+    );
 
-
-        treatmentInput.addEventListener(
-            "focus",
-            function () {
-
-                if (
-                    treatmentInput.value.trim()
-                ) {
-                    filterTreatments(false);
-                }
-            }
-        );
-
+    treatmentInput.addEventListener(
+        "focus",
+        filterTreatments
+    );
 
         /* -----------------------------------------------------
            SELECIONOU TRATAMENTO
@@ -9252,119 +9241,78 @@ diseaseInput.focus();
             }
         );
 
+function filterDiseases() {
 
-        /* -----------------------------------------------------
-           FILTRAR DOENÇAS DO TRATAMENTO ESCOLHIDO
-           ----------------------------------------------------- */
+    const diseasesShown = new Set();
 
-        function filterDiseases() {
+    let visibleCount = 0;
 
-            const search =
-                normalizeText(
-                    diseaseInput.value
-                );
+    // Ordena as doenças alfabeticamente
+    const sortedOptions = [...diseaseOptions].sort(
+        function (a, b) {
 
-
-            const diseasesShown =
-                new Set();
-
-            let visibleCount = 0;
-
-
-            diseaseOptions.forEach(
-                function (option) {
-
-                    const treatment =
-                        normalizeText(
-                            option.dataset.tratamento ||
-                            ""
-                        );
-
-
-                    const conditionLabel =
-                        (
-                            option.dataset.label ||
-                            option.textContent ||
-                            ""
-                        ).trim();
-
-
-                    const normalizedCondition =
-                        normalizeText(
-                            conditionLabel
-                        );
-
-
-                    const sameTreatment =
-                        treatment ===
-                        selectedTreatment;
-
-
-                    const alreadyShown =
-                        diseasesShown.has(
-                            normalizedCondition
-                        );
-
-
-                    const matches =
-                        selectedTreatment !== "" &&
-                        search.length > 0 &&
-                        sameTreatment &&
-                        normalizedCondition.includes(
-                            search
-                        ) &&
-                        !alreadyShown &&
-                        visibleCount < 8;
-
-
-                    option.hidden = !matches;
-
-
-                    if (matches) {
-
-                        diseasesShown.add(
-                            normalizedCondition
-                        );
-
-                        visibleCount++;
-                    }
-                }
+            return (a.dataset.label || "").localeCompare(
+                b.dataset.label || "",
+                "pt-BR",
+                { sensitivity: "base" }
             );
 
-
-            const open =
-                search.length > 0 &&
-                visibleCount > 0;
-
-
-            diseaseResults.hidden =
-                !open;
-
-
-            diseaseInput.setAttribute(
-                "aria-expanded",
-                open ? "true" : "false"
-            );
         }
+    );
 
+    sortedOptions.forEach(function (option) {
 
-        diseaseInput.addEventListener(
-            "input",
-            filterDiseases
+        const treatment = normalizeText(
+            option.dataset.tratamento || ""
         );
 
+        const conditionLabel = (
+            option.dataset.label ||
+            option.textContent ||
+            ""
+        ).trim();
 
-        diseaseInput.addEventListener(
-            "focus",
-            function () {
-
-                if (
-                    diseaseInput.value.trim()
-                ) {
-                    filterDiseases();
-                }
-            }
+        const normalizedCondition = normalizeText(
+            conditionLabel
         );
+
+        const matches =
+            selectedTreatment !== "" &&
+            treatment === selectedTreatment &&
+            !diseasesShown.has(normalizedCondition);
+
+        option.hidden = !matches;
+
+        diseaseResults.appendChild(option);
+
+        if (matches) {
+
+            diseasesShown.add(normalizedCondition);
+
+            visibleCount++;
+        }
+    });
+
+    const open = visibleCount > 0;
+
+    diseaseResults.hidden = !open;
+
+    diseaseInput.setAttribute(
+        "aria-expanded",
+        open ? "true" : "false"
+    );
+}
+
+
+diseaseInput.addEventListener(
+    "click",
+    filterDiseases
+);
+
+diseaseInput.addEventListener(
+    "focus",
+    filterDiseases
+);
 
 
         /* -----------------------------------------------------

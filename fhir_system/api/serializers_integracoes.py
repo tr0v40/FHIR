@@ -1,3 +1,4 @@
+
 from rest_framework import serializers
 
 from core.models import (
@@ -15,7 +16,6 @@ from core.models import (
     PaginaDetalheTratamento,
     PaginaListaTratamento,
 )
-
 
 
 class IntegracaoDetalhesTratamentoListSerializer(serializers.ModelSerializer):
@@ -43,6 +43,8 @@ class IntegracaoDetalhesTratamentoListSerializer(serializers.ModelSerializer):
             "link_para_compra_de_tratamento",
             "especificacao_do_custo",
             "alertas",
+            "especificacao_tecnica_para_pacientes",
+            "especificacao_tecnica_para_medicos",
         ]
         read_only_fields = ["id"]
 
@@ -132,6 +134,7 @@ class IntegracaoTreatmentsUSASerializer(serializers.ModelSerializer):
         model = TreatmentsUSA
         fields = "__all__"
         read_only_fields = ["id"]
+
 
 class IntegracaoPaginaDetalheTratamentoSerializer(serializers.ModelSerializer):
     class Meta:

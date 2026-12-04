@@ -1,3 +1,5 @@
+{% load static %}
+
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-P7PH48G0MJ"></script>
 
@@ -12,3 +14,6 @@
 
   gtag('config', 'G-P7PH48G0MJ');
 </script>
+
+<!-- Rastreamento UTM dos links do rodape -->
+<script defer src="{% static 'js/footer_tracking.js' %}"></script>
