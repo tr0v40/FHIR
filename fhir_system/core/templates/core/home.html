@@ -1614,7 +1614,7 @@
 /* espaço entre doença e tratamento */
 
 .home-feature-two
-#home-detail-treatment-wrap {
+#home-detail-disease-wrap{
     margin-top: 10px;
 }
 
@@ -1730,7 +1730,7 @@
 .home-detail-treatment-result[hidden],
 
 .home-feature-two
-#home-detail-treatment-wrap[hidden] {
+#home-detail-disease-wrap[hidden]{
     display: none !important;
 }
 
@@ -3815,12 +3815,12 @@ input::-webkit-search-cancel-button {
     }
 
     .home-feature-two
-    #home-detail-treatment-wrap {
+    #home-detail-disease-wrap{
         margin-top: 10px !important;
     }
 
     .home-feature-two
-    #home-detail-treatment-wrap[hidden] {
+    #home-detail-disease-wrap[hidden]{
         display: none !important;
     }
 
@@ -5290,7 +5290,7 @@ body,
        aparece depois da escolha da doença
        ===================================================== */
 
-    .home-feature-two #home-detail-treatment-wrap {
+    .home-feature-two #home-detail-disease-wrap{
         position: relative !important;
 
         width: 100% !important;
@@ -5304,7 +5304,7 @@ body,
         transform: none !important;
     }
 
-    .home-feature-two #home-detail-treatment-wrap[hidden] {
+    .home-feature-two #home-detail-disease-wrap[hidden]{
         display: none !important;
     }
 
@@ -6357,6 +6357,28 @@ body,
     overflow-wrap: break-word;
 }
 
+
+.home-feature-two #home-detail-treatment-input {
+    cursor: text;
+}
+
+.home-feature-two #home-detail-disease-input {
+    cursor: pointer;
+}
+
+.home-feature-two #home-detail-disease-wrap[hidden] {
+    display: none !important;
+}
+
+.home-feature-third #home-feature-article-disease-input {
+    cursor: text;
+}
+
+.home-feature-third #home-feature-article-treatment-input {
+    cursor: pointer;
+}
+
+
 </style>
 
     </head>
@@ -6566,27 +6588,36 @@ body,
             aria-hidden="true"
         ></i>
 
-        <div
-            class="home-disease-options"
-            id="home-disease-options"
+<div
+    class="home-disease-options"
+    id="home-disease-options"
+    hidden
+>
+
+    {% for item in condicoes_home %}
+
+        <button
+            type="button"
+            class="home-disease-option"
+            data-label="{{ item.nome }}"
+            data-url="{{ item.url }}"
             hidden
         >
+            {{ item.nome }}
+        </button>
 
-            {% for item in condicoes_home %}
+    {% endfor %}
 
-                <button
-                    type="button"
-                    class="home-disease-option"
-                    data-label="{{ item.nome }}"
-                    data-url="{{ item.url }}"
-                    hidden
-                >
-                    {{ item.nome }}
-                </button>
+    <a
+        id="home-disease-not-found"
+        class="home-disease-option"
+        href="https://www.telix.inf.br/condicoes-de-saude"
+        hidden
+    >
+        Não encontrado. Ver lista completa
+    </a>
 
-            {% endfor %}
-
-        </div>
+</div>
 
     </div>
                     </div>
@@ -7083,75 +7114,25 @@ body,
      FLUXO DOENÇA -> TRATAMENTO
      BLOCO 2
      ============================================= -->
-
 <div
     class="home-detail-flow"
     id="home-detail-flow"
 >
 
-    <!-- =========================================
-         1. DOENÇA / SINTOMA
-         ========================================= -->
-
-    <div
-        class="home-detail-search"
-        id="home-detail-disease-wrap"
-    >
-
-        <input
-            type="search"
-            id="home-detail-disease-input"
-            placeholder="Encontre a doença ou sintoma"
-            autocomplete="off"
-            aria-label="Encontre a doença ou sintoma"
-        >
-
-        <i
-            class="fa-solid fa-magnifying-glass"
-            aria-hidden="true"
-        ></i>
-
-        <div
-            class="home-detail-results"
-            id="home-detail-disease-results"
-            hidden
-        >
-
-            {% for item in condicoes_home %}
-
-                <button
-                    type="button"
-                    class="home-detail-disease-result"
-                    data-label="{{ item.nome }}"
-                    hidden
-                >
-                    {{ item.nome }}
-                </button>
-
-            {% endfor %}
-
-        </div>
-
-    </div>
-
-
-    <!-- =========================================
-         2. TRATAMENTO
-         aparece após selecionar a doença
-         ========================================= -->
+    <!-- 1. TRATAMENTO -->
 
     <div
         class="home-detail-search"
         id="home-detail-treatment-wrap"
-        hidden
     >
 
         <input
             type="search"
             id="home-detail-treatment-input"
-            placeholder="Selecione o tratamento"
+            placeholder="Encontre o tratamento"
             autocomplete="off"
-            aria-label="Selecione o tratamento"
+            aria-label="Encontre o tratamento"
+            aria-expanded="false"
         >
 
         <i
@@ -7184,10 +7165,57 @@ body,
 
     </div>
 
+
+    <!-- 2. DOENÇA OU SINTOMA -->
+
+    <div
+        class="home-detail-search"
+        id="home-detail-disease-wrap"
+        hidden
+    >
+
+        <input
+            type="text"
+            id="home-detail-disease-input"
+            placeholder="Selecione a doença ou sintoma"
+            aria-label="Selecione a doença ou sintoma"
+            aria-expanded="false"
+            readonly
+        >
+
+        <i
+            class="fa-solid fa-chevron-down"
+            aria-hidden="true"
+        ></i>
+
+        <div
+            class="home-detail-results"
+            id="home-detail-disease-results"
+            hidden
+        >
+
+            {% for item in tratamentos_home %}
+
+                <button
+                    type="button"
+                    class="home-detail-disease-result"
+                    data-label="{{ item.condicao }}"
+                    data-tratamento="{{ item.label }}"
+                    data-url="{{ item.url }}"
+                    hidden
+                >
+                    {{ item.condicao }}
+                </button>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
 </div>
 
-    </section>
-
+</section>
 
 
     <!-- =========================================================
@@ -7294,15 +7322,16 @@ body,
     >
 
         <input
-            type="search"
+            type="text"
             id="home-feature-article-treatment-input"
             placeholder="Selecione o tratamento"
-            autocomplete="off"
             aria-label="Selecione o tratamento"
+            aria-expanded="false"
+            readonly
         >
 
         <i
-            class="fa-solid fa-magnifying-glass"
+            class="fa-solid fa-chevron-down"
             aria-hidden="true"
         ></i>
 
@@ -8165,49 +8194,51 @@ ativarAba("doencas");
         document.getElementById("home-disease-options");
 
 
-    if (diseaseInput && diseaseOptionsBox) {
+ if (diseaseInput && diseaseOptionsBox) {
 
-        const diseaseOptions = Array.from(
-            diseaseOptionsBox.querySelectorAll(
-                ".home-disease-option"
-            )
-        );
+    const diseaseOptions = Array.from(
+        diseaseOptionsBox.querySelectorAll(
+            "button.home-disease-option"
+        )
+    );
 
+    const notFound = document.getElementById(
+        "home-disease-not-found"
+    );
 
-        function filterMainDiseases() {
+    function filterMainDiseases() {
 
-            const search =
-                normalizeText(diseaseInput.value);
+        const search = normalizeText(diseaseInput.value);
 
-            let visibleCount = 0;
+        let visibleCount = 0;
 
+        diseaseOptions.forEach(function (option) {
 
-            diseaseOptions.forEach(function (option) {
+            const label = normalizeText(
+                option.dataset.label || option.textContent
+            );
 
-                const label =
-                    normalizeText(
-                        option.dataset.label ||
-                        option.textContent
-                    );
+            const matches =
+                search.length > 0 &&
+                label.includes(search) &&
+                visibleCount < 8;
 
-                const matches =
-                    search.length > 0 &&
-                    label.includes(search) &&
-                    visibleCount < 8;
+            option.hidden = !matches;
 
-                option.hidden = !matches;
+            if (matches) {
+                visibleCount++;
+            }
+        });
 
-                if (matches) {
-                    visibleCount++;
-                }
-            });
-
-
-            diseaseOptionsBox.hidden =
-                !(search && visibleCount > 0);
+        if (notFound) {
+            notFound.hidden = !(
+                search.length > 0 &&
+                visibleCount === 0
+            );
         }
 
-
+        diseaseOptionsBox.hidden = search.length === 0;
+    }
         diseaseInput.addEventListener(
             "input",
             filterMainDiseases
@@ -8643,11 +8674,36 @@ ativarAba("doencas");
 
 
         let selectedCondition = "";
+        const isFeatureArticle =
+            config.diseaseInputId ===
+            "home-feature-article-disease-input";
 
+        let diseaseNotFound = null;
+
+        if (isFeatureArticle) {
+
+            diseaseNotFound = document.createElement("a");
+
+            diseaseNotFound.href =
+                "https://www.telix.inf.br/condicoes-de-saude";
+
+            diseaseNotFound.className =
+                config.diseaseOptionSelector.replace(/^\./, "");
+
+            diseaseNotFound.textContent =
+                "Não encontrado. Ver lista completa";
+
+            diseaseNotFound.hidden = true;
+
+            diseaseResults.appendChild(diseaseNotFound);
+        }
 
         function closeDiseaseResults() {
 
             diseaseResults.hidden = true;
+            if (diseaseNotFound) {
+    diseaseNotFound.hidden = true;
+}
 
             diseaseOptions.forEach(
                 function (option) {
@@ -8741,10 +8797,17 @@ function resetTreatment() {
             );
 
 
-            const open =
-                search.length > 0 &&
-                visibleCount > 0;
+        if (diseaseNotFound) {
 
+            diseaseNotFound.hidden = !(
+                search.length > 0 &&
+                visibleCount === 0
+            );
+        }
+
+        const open =
+            search.length > 0 &&
+            (visibleCount > 0 || isFeatureArticle);
 
             diseaseResults.hidden = !open;
 
@@ -8830,6 +8893,67 @@ treatmentInput.focus();
 
         function filterTreatments() {
 
+            if (isFeatureArticle) {
+
+    const seen = new Set();
+
+    let visibleCount = 0;
+
+    const sortedOptions = [...treatmentOptions].sort(
+        function (a, b) {
+
+            return (
+                a.dataset.label || a.textContent
+            ).trim().localeCompare(
+                (b.dataset.label || b.textContent).trim(),
+                "pt-BR",
+                { sensitivity: "base" }
+            );
+        }
+    );
+
+    sortedOptions.forEach(function (option) {
+
+        const label = normalizeText(
+            option.dataset.label ||
+            option.textContent
+        );
+
+        const condition = normalizeText(
+            option.dataset.condicao ||
+            option.dataset.condition ||
+            ""
+        );
+
+        const matches =
+            selectedCondition !== "" &&
+            condition === selectedCondition &&
+            !seen.has(label);
+
+        option.hidden = !matches;
+
+        if (matches) {
+
+            seen.add(label);
+
+            visibleCount++;
+
+            treatmentResults.appendChild(option);
+        }
+    });
+
+    const open = visibleCount > 0;
+
+    treatmentResults.hidden = !open;
+
+    treatmentInput.setAttribute(
+        "aria-expanded",
+        open ? "true" : "false"
+    );
+
+    return;
+}
+
             const search =
                 normalizeText(
                     treatmentInput.value
@@ -8904,6 +9028,7 @@ treatmentInput.focus();
             function () {
 
                 if (
+                    isFeatureArticle ||
                     treatmentInput.value.trim()
                 ) {
                     filterTreatments();
@@ -8911,6 +9036,15 @@ treatmentInput.focus();
             }
         );
 
+        treatmentInput.addEventListener(
+            "click",
+            function () {
+
+                if (isFeatureArticle) {
+                    filterTreatments();
+                }
+            }
+        );
 
         treatmentOptions.forEach(
             function (option) {
@@ -9069,6 +9203,26 @@ treatmentInput.focus();
 
 
         let selectedTreatment = "";
+        const isMainMenu =
+            config.treatmentInputId ===
+            "home-menu-treatment-treatment-input";
+
+        const treatmentWrap =
+            treatmentInput.parentElement;
+
+        const treatmentNotFound = document.createElement("a");
+
+        treatmentNotFound.href =
+            "https://www.telix.inf.br/condicoes-de-saude";
+
+        treatmentNotFound.className =
+            config.treatmentOptionSelector.replace(/^\./, "");
+
+        treatmentNotFound.textContent = "Não encontrado. Ver lista completa";
+
+        treatmentNotFound.hidden = true;
+
+        treatmentResults.appendChild(treatmentNotFound);
 
 
         /* -----------------------------------------------------
@@ -9078,6 +9232,8 @@ treatmentInput.focus();
         function closeTreatmentResults() {
 
             treatmentResults.hidden = true;
+
+            treatmentNotFound.hidden = true;
 
             treatmentOptions.forEach(
                 function (option) {
@@ -9119,7 +9275,9 @@ function resetDisease() {
 
     diseaseWrap.hidden = true;
 
-    recolherMenuHome();
+    if (isMainMenu) {
+        recolherMenuHome();
+    }
 
     closeDiseaseResults();
 }
@@ -9175,9 +9333,12 @@ function filterTreatments(resetSecondField) {
         }
     });
 
-    const open =
+    treatmentNotFound.hidden = !(
         search.length > 0 &&
-        visibleCount > 0;
+        visibleCount === 0
+    );
+
+    const open = search.length > 0;
 
     treatmentResults.hidden = !open;
 
@@ -9242,8 +9403,9 @@ treatmentInput.addEventListener(
 
 diseaseWrap.hidden = false;
 
-/* Segundo campo apareceu */
-expandirMenuHome();
+if (isMainMenu) {
+    expandirMenuHome();
+}
 
 diseaseInput.value = "";
 
@@ -9428,10 +9590,6 @@ diseaseInput.addEventListener(
             "click",
             function (event) {
 
-                const treatmentWrap =
-                    document.getElementById(
-                        "home-menu-treatment-treatment-wrap"
-                    );
 
 
                 if (
@@ -9497,30 +9655,29 @@ diseaseInput.addEventListener(
        DOENÇA -> TRATAMENTO
        ========================================================= */
 
-    setupDiseaseTreatmentFlow({
+setupTreatmentDiseaseFlow({
 
-        diseaseInputId:
-            "home-detail-disease-input",
+    treatmentInputId:
+        "home-detail-treatment-input",
 
-        diseaseResultsId:
-            "home-detail-disease-results",
+    treatmentResultsId:
+        "home-detail-treatment-results",
 
-        treatmentWrapId:
-            "home-detail-treatment-wrap",
+    treatmentOptionSelector:
+        ".home-detail-treatment-result",
 
-        treatmentInputId:
-            "home-detail-treatment-input",
+    diseaseWrapId:
+        "home-detail-disease-wrap",
 
-        treatmentResultsId:
-            "home-detail-treatment-results",
+    diseaseInputId:
+        "home-detail-disease-input",
 
-        diseaseOptionSelector:
-            ".home-detail-disease-result",
+    diseaseResultsId:
+        "home-detail-disease-results",
 
-        treatmentOptionSelector:
-            ".home-detail-treatment-result"
-    });
-
+    diseaseOptionSelector:
+        ".home-detail-disease-result"
+});
 
     /* =========================================================
        ABA 3
