@@ -6377,7 +6377,10 @@ body,
 .home-feature-third #home-feature-article-treatment-input {
     cursor: pointer;
 }
-
+/* Dropdown de tratamentos - Artigos científicos */
+#home-menu-article-treatment-input {
+    cursor: pointer;
+}
 
 </style>
 
@@ -6394,7 +6397,7 @@ body,
 
     <div class="top-bar">
 
-        A plataforma do paciente bem informado
+        Conheça opções de tratamentos de saúde
 
     </div>
 
@@ -6848,15 +6851,17 @@ body,
             >
 
                 <input
-                    type="search"
+                    type="text"
                     id="home-menu-article-treatment-input"
                     placeholder="Encontre o tratamento"
                     autocomplete="off"
                     aria-label="Encontre o tratamento"
+                    aria-expanded="false"
+                    readonly
                 >
 
                 <i
-                    class="fa-solid fa-magnifying-glass"
+                    class="fa-solid fa-chevron-down"
                     aria-hidden="true"
                 ></i>
 
@@ -6981,6 +6986,14 @@ body,
                             >
                                 {{ item.nome }}
                             </button>
+                                <a
+                                id="home-feature-disease-not-found"
+                                class="home-disease-option"
+                                href="https://www.telix.inf.br/condicoes-de-saude"
+                                hidden
+                            >
+                                Não encontrado. Ver lista completa
+                            </a>
 
                         {% endfor %}
 
@@ -7792,7 +7805,7 @@ body,
          ===================================================== -->
 
     <div class="footer-bottom">
-        Linca Telecomunicações Ltda — CNPJ: 03.376.788-0001/23
+        Linca Telecomunicações Ltda - CNPJ: 03.376.788-0001/23 R. Mal. Deodoro, 1606 - Centro, Foz do Iguaçu - PR, 85851-030
     </div>
 
 </footer>
@@ -8313,58 +8326,75 @@ ativarAba("doencas");
         );
 
 
-        function closeOptions() {
+const featureDiseaseNotFound =
+    document.getElementById(
+        "home-feature-disease-not-found"
+    );
 
-            featureDiseaseOptions.hidden = true;
+function closeOptions() {
 
-            items.forEach(function (item) {
-                item.hidden = true;
-            });
-        }
+    featureDiseaseOptions.hidden = true;
 
+    if (featureDiseaseNotFound) {
+        featureDiseaseNotFound.hidden = true;
+    }
 
-        function filterOptions() {
+    items.forEach(function (item) {
+        item.hidden = true;
+    });
 
-            const search =
-                normalizeText(
-                    featureDiseaseInput.value
-                );
+    featureDiseaseInput.setAttribute(
+        "aria-expanded",
+        "false"
+    );
+}
+function filterOptions() {
 
-            let visibleCount = 0;
+    const search =
+        normalizeText(
+            featureDiseaseInput.value
+        );
 
+    let visibleCount = 0;
 
-            items.forEach(function (item) {
+    items.forEach(function (item) {
 
-                const label =
-                    normalizeText(
-                        item.dataset.label ||
-                        item.textContent
-                    );
-
-                const matches =
-                    search.length > 0 &&
-                    label.includes(search) &&
-                    visibleCount < 8;
-
-                item.hidden = !matches;
-
-                if (matches) {
-                    visibleCount++;
-                }
-            });
-
-
-            featureDiseaseOptions.hidden =
-                !(search && visibleCount > 0);
-
-
-            featureDiseaseInput.setAttribute(
-                "aria-expanded",
-                visibleCount > 0
-                    ? "true"
-                    : "false"
+        const label =
+            normalizeText(
+                item.dataset.label ||
+                item.textContent
             );
+
+        const matches =
+            search.length > 0 &&
+            label.includes(search) &&
+            visibleCount < 8;
+
+        item.hidden = !matches;
+
+        if (matches) {
+            visibleCount++;
         }
+    });
+
+    const hasSearch = search.length > 0;
+
+    if (featureDiseaseNotFound) {
+
+        featureDiseaseNotFound.hidden = !(
+            hasSearch &&
+            visibleCount === 0
+        );
+    }
+
+    featureDiseaseOptions.hidden = !hasSearch;
+
+    featureDiseaseInput.setAttribute(
+        "aria-expanded",
+        hasSearch ? "true" : "false"
+    );
+}
+
 
 
         featureDiseaseInput.addEventListener(
@@ -8677,10 +8707,16 @@ ativarAba("doencas");
         const isFeatureArticle =
             config.diseaseInputId ===
             "home-feature-article-disease-input";
+        const isMenuArticle =
+            config.diseaseInputId ===
+            "home-menu-article-disease-input";
+
+        const isArticleDropdown =
+            isFeatureArticle || isMenuArticle;
 
         let diseaseNotFound = null;
 
-        if (isFeatureArticle) {
+        if (isArticleDropdown) {
 
             diseaseNotFound = document.createElement("a");
 
@@ -8697,6 +8733,20 @@ ativarAba("doencas");
 
             diseaseResults.appendChild(diseaseNotFound);
         }
+        const treatmentNotFound = document.createElement("a");
+
+        treatmentNotFound.href =
+            "https://www.telix.inf.br/condicoes-de-saude";
+
+        treatmentNotFound.className =
+            config.treatmentOptionSelector.replace(/^\./, "");
+
+        treatmentNotFound.textContent =
+            "Não encontrado. Ver lista completa";
+
+        treatmentNotFound.hidden = true;
+
+        treatmentResults.appendChild(treatmentNotFound);
 
         function closeDiseaseResults() {
 
@@ -8722,11 +8772,11 @@ ativarAba("doencas");
 
             treatmentResults.hidden = true;
 
-            treatmentOptions.forEach(
-                function (option) {
-                    option.hidden = true;
-                }
-            );
+            treatmentNotFound.hidden = true;
+
+            treatmentOptions.forEach(function (option) {
+                option.hidden = true;
+            });
 
             treatmentInput.setAttribute(
                 "aria-expanded",
@@ -8807,7 +8857,7 @@ function resetTreatment() {
 
         const open =
             search.length > 0 &&
-            (visibleCount > 0 || isFeatureArticle);
+            (visibleCount > 0 || isArticleDropdown);
 
             diseaseResults.hidden = !open;
 
@@ -8891,9 +8941,7 @@ treatmentInput.focus();
         );
 
 
-        function filterTreatments() {
-
-            if (isFeatureArticle) {
+  function filterTreatments() {
 
     const seen = new Set();
 
@@ -8942,7 +8990,16 @@ treatmentInput.focus();
         }
     });
 
-    const open = visibleCount > 0;
+    /* Exibe alternativa quando não há tratamentos */
+    treatmentNotFound.hidden = !(
+        selectedCondition !== "" &&
+        visibleCount === 0
+    );
+
+    /* Mantém a alternativa no final da lista */
+    treatmentResults.appendChild(treatmentNotFound);
+
+    const open = selectedCondition !== "";
 
     treatmentResults.hidden = !open;
 
@@ -8950,71 +9007,8 @@ treatmentInput.focus();
         "aria-expanded",
         open ? "true" : "false"
     );
-
-    return;
 }
 
-            const search =
-                normalizeText(
-                    treatmentInput.value
-                );
-
-            let visibleCount = 0;
-
-
-            treatmentOptions.forEach(
-                function (option) {
-
-                    const label =
-                        normalizeText(
-                            option.dataset.label ||
-                            option.textContent
-                        );
-
-                    const condition =
-                        normalizeText(
-                            option.dataset.condicao ||
-                            option.dataset.condition ||
-                            ""
-                        );
-
-
-                    const sameCondition =
-                        condition ===
-                        selectedCondition;
-
-
-                    const matches =
-                        selectedCondition !== "" &&
-                        search.length > 0 &&
-                        sameCondition &&
-                        label.includes(search) &&
-                        visibleCount < 8;
-
-
-                    option.hidden = !matches;
-
-                    if (matches) {
-                        visibleCount++;
-                    }
-                }
-            );
-
-
-            const open =
-                search.length > 0 &&
-                visibleCount > 0;
-
-
-            treatmentResults.hidden =
-                !open;
-
-
-            treatmentInput.setAttribute(
-                "aria-expanded",
-                open ? "true" : "false"
-            );
-        }
 
 
         treatmentInput.addEventListener(
@@ -9022,15 +9016,11 @@ treatmentInput.focus();
             filterTreatments
         );
 
-
         treatmentInput.addEventListener(
             "focus",
             function () {
 
-                if (
-                    isFeatureArticle ||
-                    treatmentInput.value.trim()
-                ) {
+                if (isArticleDropdown) {
                     filterTreatments();
                 }
             }
@@ -9040,7 +9030,7 @@ treatmentInput.focus();
             "click",
             function () {
 
-                if (isFeatureArticle) {
+                if (isArticleDropdown) {
                     filterTreatments();
                 }
             }
