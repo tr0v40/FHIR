@@ -48,8 +48,9 @@ urlpatterns = [
         name="tipos-eficacia-publicados",
     ),
     path(
-    "lista-tratamentos-unificada/",
-    ListaTratamentosUnificadaAPIView.as_view(),
-    name="lista-tratamentos-unificada",
-),
+        "lista-tratamentos-unificada/",
+        ListaTratamentosUnificadaAPIView.as_view(),
+        name="lista-tratamentos-unificada",
+    ),
+    path("mobile/v1/", include("api.mobile.urls")),
 ]
