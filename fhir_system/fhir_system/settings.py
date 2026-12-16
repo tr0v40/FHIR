@@ -65,6 +65,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 # Instalar apps
 INSTALLED_APPS = [
+    'mobile_accounts.apps.MobileAccountsConfig',
     "jazzmin",
     "corsheaders",
     "fhir_system",

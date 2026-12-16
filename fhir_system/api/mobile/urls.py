@@ -1,20 +1,40 @@
 from django.urls import path
 
+from .accounts import (
+    ConfirmEmailAPIView,
+    ConfirmResetAPIView,
+    RegisterAPIView,
+    RequestResetAPIView,
+    ResendEmailAPIView,
+)
 from .views import (
     MobileHealthCheckAPIView,
     MobileHomeAPIView,
     MobileLoginAPIView,
     MobileLogoutAPIView,
     MobileMeAPIView,
+    MobileSettingsAPIView,
 )
 
 
 urlpatterns = [
 
+    path("auth/register/", RegisterAPIView.as_view(), name="mobile-register"),
+    path("auth/email/confirm/", ConfirmEmailAPIView.as_view(), name="mobile-confirm-email"),
+    path("auth/email/resend/", ResendEmailAPIView.as_view(), name="mobile-resend-email"),
+    path("auth/password/reset/request/", RequestResetAPIView.as_view(), name="mobile-reset-request"),
+    path("auth/password/reset/confirm/", ConfirmResetAPIView.as_view(), name="mobile-reset-confirm"),
+
     path(
         "health/",
         MobileHealthCheckAPIView.as_view(),
         name="mobile-health"
+    ),
+
+    path(
+        "settings/",
+        MobileSettingsAPIView.as_view(),
+        name="mobile-settings",
     ),
 
     path(

@@ -1,16 +1,15 @@
-from django.contrib.auth import authenticate
-
-from rest_framework import status
-from rest_framework.views import APIView
-from rest_framework.response import Response
+from django.views.decorators.debug import sensitive_variables
 from rest_framework.permissions import AllowAny
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.authtoken.models import Token
+from rest_framework.renderers import JSONRenderer
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from core.services.home import get_home_data
+from mobile_accounts.services import MobileAccessError, access_settings, login, revoke_session
 
+from .authentication import MobileLogoutAuthentication, MobileSessionAuthentication
+from .errors import mobile_exception_handler
 from .permissions import MobileAccessPermission
-
 from .serializers import (
     MobileHomeSerializer,
     MobileLoginSerializer,
@@ -18,11 +17,47 @@ from .serializers import (
 )
 
 
-# =========================================================
-# HEALTH CHECK
-# =========================================================
+class MobileAPIView(APIView):
+    authentication_classes = [MobileSessionAuthentication]
+    permission_classes = [MobileAccessPermission]
+    renderer_classes = [JSONRenderer]
 
-class MobileHealthCheckAPIView(APIView):
+    def get_exception_handler(self):
+        return mobile_exception_handler
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+class MobileSettingsAPIView(MobileAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        config = access_settings()
+        if config is None:
+            raise MobileAccessError("access_unavailable")
+        registration = (
+            config.registration_enabled
+            and not config.maintenance_mode
+            and config.access_mode != config.AccessMode.RESTRICTED
+        )
+        return Response({
+            "status": "success",
+            "data": {
+                "registration_enabled": registration,
+                "approval_required": (
+                    registration and config.access_mode == config.AccessMode.APPROVAL_REQUIRED
+                ),
+                "biometric_enabled": config.biometric_enabled and not config.maintenance_mode,
+                "maintenance_mode": config.maintenance_mode,
+            },
+        })
+
+
+class MobileHealthCheckAPIView(MobileAPIView):
 
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -41,11 +76,12 @@ class MobileHealthCheckAPIView(APIView):
 # LOGIN
 # =========================================================
 
-class MobileLoginAPIView(APIView):
+class MobileLoginAPIView(MobileAPIView):
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @sensitive_variables("serializer", "token")
     def post(self, request):
 
         serializer = MobileLoginSerializer(
@@ -56,52 +92,18 @@ class MobileLoginAPIView(APIView):
             raise_exception=True
         )
 
-        username = serializer.validated_data["username"]
-        password = serializer.validated_data["password"]
-
-        user = authenticate(
-            request=request,
-            username=username,
-            password=password
-        )
-
-        if user is None or not user.is_active:
-
-            return Response(
-                {
-                    "status": "error",
-                    "message": "Usuário ou senha inválidos."
-                },
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-
-        autorizado = user.groups.filter(
-            name="TELIX_MOBILE_ACCESS"
-        ).exists()
-
-        if not autorizado:
-
-            return Response(
-                {
-                    "status": "error",
-                    "message": "Usuário sem acesso ao Telix Mobile."
-                },
-                status=status.HTTP_403_FORBIDDEN
-            )
-
-        token, _ = Token.objects.get_or_create(
-            user=user
+        user, token = login(
+            remote_addr=request.META.get("REMOTE_ADDR", ""),
+            **serializer.validated_data,
         )
 
         return Response(
             {
                 "status": "success",
-                "token": token.key,
+                "token": token,
                 "token_type": "Token",
                 "user": MobileUserSerializer(user).data
-            },
-            status=status.HTTP_200_OK,
-            headers={"Cache-Control": "no-store"}
+            }
         )
 
 
@@ -109,19 +111,13 @@ class MobileLoginAPIView(APIView):
 # LOGOUT
 # =========================================================
 
-class MobileLogoutAPIView(APIView):
+class MobileLogoutAPIView(MobileAPIView):
 
-    authentication_classes = [
-        TokenAuthentication
-    ]
-
-    permission_classes = [
-        MobileAccessPermission
-    ]
+    authentication_classes = [MobileLogoutAuthentication]
 
     def post(self, request):
 
-        request.auth.delete()
+        revoke_session(request.auth)
 
         return Response({
             "status": "success",
@@ -133,15 +129,7 @@ class MobileLogoutAPIView(APIView):
 # USUARIO AUTENTICADO
 # =========================================================
 
-class MobileMeAPIView(APIView):
-
-    authentication_classes = [
-        TokenAuthentication
-    ]
-
-    permission_classes = [
-        MobileAccessPermission
-    ]
+class MobileMeAPIView(MobileAPIView):
 
     def get(self, request):
 
@@ -157,15 +145,7 @@ class MobileMeAPIView(APIView):
 # HOME
 # =========================================================
 
-class MobileHomeAPIView(APIView):
-
-    authentication_classes = [
-        TokenAuthentication
-    ]
-
-    permission_classes = [
-        MobileAccessPermission
-    ]
+class MobileHomeAPIView(MobileAPIView):
 
     def get(self, request):
 

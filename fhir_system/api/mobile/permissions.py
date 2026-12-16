@@ -1,5 +1,9 @@
 from rest_framework.permissions import BasePermission
 
+from mobile_accounts.models import MobileSession
+
+from .authentication import MobileSessionAuthentication
+
 
 class MobileAccessPermission(BasePermission):
 
@@ -7,14 +11,9 @@ class MobileAccessPermission(BasePermission):
 
     def has_permission(self, request, view):
 
-        user = request.user
-
-        if not user or not user.is_authenticated:
-            return False
-
-        if not user.is_active:
-            return False
-
-        return user.groups.filter(
-            name="TELIX_MOBILE_ACCESS"
-        ).exists()
+        # A autorização é revalidada pelo serviço a cada autenticação mobile.
+        return (
+            isinstance(request.successful_authenticator, MobileSessionAuthentication)
+            and isinstance(request.auth, MobileSession)
+            and request.user.is_authenticated
+        )
