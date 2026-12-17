@@ -28,20 +28,23 @@ POPULACOES = (
 )
 
 
-def _pagina_publicada(condicao_id, tratamento_id):
+def _pagina_publicada(condicao_id, tratamento_id, *, carregar_detalhes=True):
     if not all(0 < pk <= 2**63 - 1 for pk in (condicao_id, tratamento_id)):
         raise Http404
-    pagina = get_object_or_404(
-        PaginaDetalheTratamento.objects.select_related("condicao", "tratamento")
-        .prefetch_related(
+    paginas = PaginaDetalheTratamento.objects.select_related("condicao", "tratamento")
+    if carregar_detalhes:
+        paginas = paginas.prefetch_related(
             "tratamento__tipo_tratamento",
             "tratamento__contraindicacoes",
             Prefetch(
                 "tratamento__reacoes_adversas_detalhes",
                 queryset=DetalhesTratamentoReacaoAdversa.objects.select_related("reacao_adversa"),
             ),
-        ),
-        publicada=True, condicao_id=condicao_id, tratamento_id=tratamento_id,
+        )
+    else:
+        paginas = paginas.only("condicao__nome", "condicao__slug", "tratamento__nome", "tratamento__slug")
+    pagina = get_object_or_404(
+        paginas, publicada=True, condicao_id=condicao_id, tratamento_id=tratamento_id,
     )
     # Os dois slugs devem ser endereçáveis pela rota pública V2.
     for obj in (pagina.condicao, pagina.tratamento):

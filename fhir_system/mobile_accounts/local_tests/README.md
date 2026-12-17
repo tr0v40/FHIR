@@ -34,10 +34,11 @@ $executor = '.\fhir_system\mobile_accounts\local_tests\run.py'
 & $python -I -B $executor home
 & $python -I -B $executor v4
 & $python -I -B $executor v2
+& $python -I -B $executor research
 & $python -I -B $executor all
 ~~~
 
-O executor aguarda 50, 5, 55, 30, 8, 13, 13 ou 119 testes, respectivamente. A suíte
+O executor aguarda 50, 5, 55, 30, 8, 13, 13, 13 ou 132 testes, respectivamente. A suíte
 `accounts` usa e-mail em memória. Conferir o código de
 saída, falhas, testes ignorados e a confirmação de remoção do banco.
 

@@ -13,6 +13,7 @@ from .views import (
     MobileLoginAPIView,
     MobileLogoutAPIView,
     MobileMeAPIView,
+    MobileResearchAPIView,
     MobileSettingsAPIView,
     MobileTreatmentDetailAPIView,
     MobileTreatmentListAPIView,
@@ -29,6 +30,11 @@ urlpatterns = [
         "conditions/<int:condicao_id>/treatments/<int:tratamento_id>/",
         MobileTreatmentDetailAPIView.as_view(),
         name="mobile-treatment-detail",
+    ),
+    path(
+        "conditions/<int:condicao_id>/treatments/<int:tratamento_id>/research/",
+        MobileResearchAPIView.as_view(),
+        name="mobile-treatment-research",
     ),
 
     path("auth/register/", RegisterAPIView.as_view(), name="mobile-register"),
