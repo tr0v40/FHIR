@@ -10,6 +10,8 @@ from mobile_accounts.services import MobileAccessError, access_settings, login, 
 from .authentication import MobileLogoutAuthentication, MobileSessionAuthentication
 from .detail_serializers import TreatmentDetailSerializer
 from .errors import mobile_exception_handler
+from .filter_serializers import FilteredTreatmentsSerializer, FilterQuerySerializer
+from .filtered_treatments import get_filtered_treatments
 from .permissions import MobileAccessPermission
 from .research import get_research
 from .research_serializers import TreatmentResearchSerializer
@@ -45,6 +47,19 @@ class MobileTreatmentListAPIView(MobileAPIView):
             "api_version": "v1",
             "status": "success",
             "data": TreatmentListSerializer(instance=data).data,
+        })
+
+
+class MobileFilteredTreatmentsAPIView(MobileAPIView):
+    def get(self, request, condicao_id):
+        params = FilterQuerySerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        data = get_filtered_treatments(condicao_id, params.validated_data)
+        return Response({
+            "application": "Telix Mobile",
+            "api_version": "v1",
+            "status": "success",
+            "data": FilteredTreatmentsSerializer(instance=data).data,
         })
 
 
