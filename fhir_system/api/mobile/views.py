@@ -10,6 +10,8 @@ from mobile_accounts.services import MobileAccessError, access_settings, login, 
 from .authentication import MobileLogoutAuthentication, MobileSessionAuthentication
 from .errors import mobile_exception_handler
 from .permissions import MobileAccessPermission
+from .treatment_serializers import TreatmentListSerializer
+from .treatments import get_treatments
 from .serializers import (
     MobileHomeSerializer,
     MobileLoginSerializer,
@@ -29,6 +31,17 @@ class MobileAPIView(APIView):
         response = super().finalize_response(request, response, *args, **kwargs)
         response["Cache-Control"] = "no-store"
         return response
+
+
+class MobileTreatmentListAPIView(MobileAPIView):
+    def get(self, request, condicao_id):
+        data = get_treatments(condicao_id)
+        return Response({
+            "application": "Telix Mobile",
+            "api_version": "v1",
+            "status": "success",
+            "data": TreatmentListSerializer(instance=data).data,
+        })
 
 
 class MobileSettingsAPIView(MobileAPIView):
