@@ -8,8 +8,10 @@ from core.services.home import get_home_data
 from mobile_accounts.services import MobileAccessError, access_settings, login, revoke_session
 
 from .authentication import MobileLogoutAuthentication, MobileSessionAuthentication
+from .detail_serializers import TreatmentDetailSerializer
 from .errors import mobile_exception_handler
 from .permissions import MobileAccessPermission
+from .treatment_detail import get_treatment_detail
 from .treatment_serializers import TreatmentListSerializer
 from .treatments import get_treatments
 from .serializers import (
@@ -41,6 +43,17 @@ class MobileTreatmentListAPIView(MobileAPIView):
             "api_version": "v1",
             "status": "success",
             "data": TreatmentListSerializer(instance=data).data,
+        })
+
+
+class MobileTreatmentDetailAPIView(MobileAPIView):
+    def get(self, request, condicao_id, tratamento_id):
+        data = get_treatment_detail(condicao_id, tratamento_id, request.query_params.get("ef"))
+        return Response({
+            "application": "Telix Mobile",
+            "api_version": "v1",
+            "status": "success",
+            "data": TreatmentDetailSerializer(instance=data).data,
         })
 
 
