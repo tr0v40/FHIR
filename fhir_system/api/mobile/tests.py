@@ -22,7 +22,7 @@ from mobile_accounts.throttling import ACCOUNT_LIMIT
 BASE = "/api/mobile/v1/"
 
 
-class MobileAuthenticationTests(APITestCase):
+class MobileSessionTestCase(APITestCase):
     def setUp(self):
         self.password = token_hex(24)
         self.user = get_user_model().objects.create_user(
@@ -61,6 +61,8 @@ class MobileAuthenticationTests(APITestCase):
         if status == 401:
             self.assertEqual(response["WWW-Authenticate"], "Token")
 
+
+class MobileAuthenticationTests(MobileSessionTestCase):
     @patch("api.mobile.views.get_home_data")
     def test_contract_and_last_access(self, home):
         home.return_value = {"condicoes_home": [], "tratamentos_home": []}

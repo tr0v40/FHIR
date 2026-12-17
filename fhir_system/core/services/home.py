@@ -1,7 +1,11 @@
 
+from collections import defaultdict
+
+from django.db.models import Exists, OuterRef
 from django.urls import reverse, NoReverseMatch
 
 from core.models import (
+    EficaciaPorEvidencia,
     PaginaListaTratamento,
     PaginaDetalheTratamento,
 )
@@ -9,6 +13,45 @@ from core.models import (
 from core.public_views_listas2 import (
     classificar_tipo_eficacia_v2,
 )
+
+
+def _beneficios_por_par(paginas):
+    publicadas = paginas.filter(
+        tratamento_id=OuterRef("evidencia__tratamento_id"),
+        condicao_id=OuterRef("evidencia__condicao_saude_id"),
+    )
+    eficacias = (
+        EficaciaPorEvidencia.objects.filter(Exists(publicadas))
+        .select_related("evidencia", "tipo_eficacia")
+        .only(
+            "evidencia__tratamento_id", "evidencia__condicao_saude_id",
+            "tipo_eficacia__tipo_eficacia", "tipo_eficacia__slug",
+        )
+    )
+    beneficios = defaultdict(set)
+    for eficacia in eficacias.iterator():
+        categoria = classificar_tipo_eficacia_v2(eficacia.tipo_eficacia)
+        if categoria:
+            evidencia = eficacia.evidencia
+            chave = (evidencia.tratamento_id, evidencia.condicao_saude_id)
+            beneficios[chave].add(categoria["slug"])
+    return beneficios
+
+
+def _primeiro_beneficio(tratamento, condicao):
+    # Sem ordem explícita, o lote pode devolver outro primeiro benefício.
+    # Preserve a consulta original para pares com mais de uma categoria.
+    evidencias = (
+        tratamento.evidencias.filter(condicao_saude=condicao)
+        .prefetch_related("eficacia_por_evidencias__tipo_eficacia")
+        .distinct()
+    )
+    for evidencia in evidencias:
+        for eficacia in evidencia.eficacia_por_evidencias.all():
+            categoria = classificar_tipo_eficacia_v2(eficacia.tipo_eficacia)
+            if categoria:
+                return categoria["slug"]
+    return ""
 
 
 def get_home_data():
@@ -57,6 +100,8 @@ def get_home_data():
 
 
         condicoes_home.append({
+            "id": condicao.pk,
+            "slug": condicao.slug,
 
             "nome":
                 condicao.nome,
@@ -99,6 +144,7 @@ def get_home_data():
     tratamentos_home = []
 
     tratamentos_adicionados = set()
+    beneficios = _beneficios_por_par(paginas_tratamentos) if paginas_tratamentos else {}
 
 
     for pagina in paginas_tratamentos:
@@ -138,57 +184,13 @@ def get_home_data():
         # DESCOBRE UM BENEFÍCIO V2 VÁLIDO
         # =====================================================
 
-        ef_slug = ""
-
-
-        evidencias = (
-            tratamento
-            .evidencias
-            .filter(
-                condicao_saude=condicao
-            )
-            .prefetch_related(
-                "eficacia_por_evidencias__tipo_eficacia"
-            )
-            .distinct()
-        )
-
-
-        for evidencia in evidencias:
-
-            eficacias = (
-                evidencia
-                .eficacia_por_evidencias
-                .all()
-            )
-
-
-            for eficacia in eficacias:
-
-                tipo = eficacia.tipo_eficacia
-
-                if not tipo:
-                    continue
-
-
-                categoria = (
-                    classificar_tipo_eficacia_v2(
-                        tipo
-                    )
-                )
-
-
-                if not categoria:
-                    continue
-
-
-                ef_slug = categoria["slug"]
-
-                break
-
-
-            if ef_slug:
-                break
+        slugs = beneficios.get(chave)
+        if not slugs:
+            continue
+        if len(slugs) == 1:
+            ef_slug = next(iter(slugs))
+        else:
+            ef_slug = _primeiro_beneficio(tratamento, condicao)
 
 
         # =====================================================
@@ -293,6 +295,10 @@ def get_home_data():
         # =====================================================
 
         tratamentos_home.append({
+            "tratamento_id": tratamento.pk,
+            "tratamento_slug": tratamento.slug,
+            "condicao_id": condicao.pk,
+            "condicao_slug": condicao.slug,
 
             "nome":
                 tratamento.nome,

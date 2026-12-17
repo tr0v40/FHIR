@@ -4,12 +4,18 @@ from rest_framework import serializers
 
 class MobileCondicaoSerializer(serializers.Serializer):
 
+    id = serializers.IntegerField()
+    slug = serializers.SlugField()
     nome = serializers.CharField()
     url = serializers.CharField()
 
 
 class MobileTratamentoSerializer(serializers.Serializer):
 
+    tratamento_id = serializers.IntegerField()
+    tratamento_slug = serializers.SlugField()
+    condicao_id = serializers.IntegerField()
+    condicao_slug = serializers.SlugField()
     nome = serializers.CharField()
 
     fabricante = serializers.CharField(
