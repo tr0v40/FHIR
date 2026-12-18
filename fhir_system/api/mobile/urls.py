@@ -8,6 +8,8 @@ from .accounts import (
     ResendEmailAPIView,
 )
 from .views import (
+    MobileComparisonAPIView,
+    MobileComparisonCatalogAPIView,
     MobileHealthCheckAPIView,
     MobileFilteredTreatmentsAPIView,
     MobileHomeAPIView,
@@ -22,6 +24,16 @@ from .views import (
 
 
 urlpatterns = [
+    path(
+        "conditions/<int:condicao_id>/comparison/treatments/",
+        MobileComparisonCatalogAPIView.as_view(),
+        name="mobile-comparison-catalog",
+    ),
+    path(
+        "conditions/<int:condicao_id>/comparison/",
+        MobileComparisonAPIView.as_view(),
+        name="mobile-comparison",
+    ),
     path(
         "conditions/<int:condicao_id>/treatments/",
         MobileTreatmentListAPIView.as_view(),

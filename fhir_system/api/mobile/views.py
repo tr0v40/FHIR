@@ -8,6 +8,11 @@ from core.services.home import get_home_data
 from mobile_accounts.services import MobileAccessError, access_settings, login, revoke_session
 
 from .authentication import MobileLogoutAuthentication, MobileSessionAuthentication
+from .comparison import get_comparison, get_comparison_catalog
+from .comparison_serializers import (
+    CatalogQuerySerializer, ComparisonCatalogSerializer, ComparisonQuerySerializer,
+    ComparisonSerializer,
+)
 from .detail_serializers import TreatmentDetailSerializer
 from .errors import mobile_exception_handler
 from .filter_serializers import FilteredTreatmentsSerializer, FilterQuerySerializer
@@ -37,6 +42,31 @@ class MobileAPIView(APIView):
         response = super().finalize_response(request, response, *args, **kwargs)
         response["Cache-Control"] = "no-store"
         return response
+
+
+class MobileComparisonCatalogAPIView(MobileAPIView):
+    def get(self, request, condicao_id):
+        CatalogQuerySerializer(data=request.query_params).is_valid(raise_exception=True)
+        data = get_comparison_catalog(condicao_id)
+        return Response({
+            "application": "Telix Mobile",
+            "api_version": "v1",
+            "status": "success",
+            "data": ComparisonCatalogSerializer(instance=data).data,
+        })
+
+
+class MobileComparisonAPIView(MobileAPIView):
+    def get(self, request, condicao_id):
+        params = ComparisonQuerySerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        data = get_comparison(condicao_id, **params.validated_data)
+        return Response({
+            "application": "Telix Mobile",
+            "api_version": "v1",
+            "status": "success",
+            "data": ComparisonSerializer(instance=data).data,
+        })
 
 
 class MobileTreatmentListAPIView(MobileAPIView):
