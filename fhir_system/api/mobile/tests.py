@@ -120,8 +120,17 @@ class MobileAuthenticationTests(MobileSessionTestCase):
     def test_legacy_clients_create_independent_sessions(self):
         first = self.issue()
         second = self.issue()
-        self.assertNotEqual(first, second)
+        self.assertTrue(first != second)
+        for token in (first, second):
+            self.assertEqual(self.request_session(token).status_code, 200)
+        session = MobileSession.objects.get(token_hash=mobile_digest("token", first))
+        self.assertIsNone(session.revoked_at)
         self.assertEqual(self.request_session(first, "auth/logout/").status_code, 200)
+        session.refresh_from_db()
+        self.assertIsNotNone(session.revoked_at)
+        self.assert_error(self.request_session(first), 401, "invalid_session")
+        self.assert_error(self.request_session(first, "auth/logout/"), 401, "invalid_session")
+        self.assertEqual(MobileSession.objects.filter(revoked_at__isnull=True).count(), 1)
         self.assertEqual(self.request_session(second).status_code, 200)
 
     def test_web_session_and_integration_token_are_isolated(self):
