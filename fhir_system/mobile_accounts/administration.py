@@ -1,10 +1,13 @@
 """Operações exclusivas da administração mobile."""
 
+from django.contrib.auth.hashers import make_password
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from .lifecycle import duplicate_identity, issue_verification, new_mobile_identity, require_access
 from .models import MobileAccessSettings, MobileAdminEvent, MobileUserProfile, ProfileOperation
 from .services import MobileAccessError, locked_profiles, revoke_profile_sessions, sync_mobile_group
 
@@ -37,6 +40,58 @@ def checked_reason(reason):
     if not reason or len(reason) > 300:
         raise ValidationError("Informe um motivo de até 300 caracteres para a operação.")
     return reason
+
+
+def can_provision(actor):
+    return (
+        actor.is_active and actor.is_staff
+        and actor.has_perms(("mobile_accounts.view_mobileuserprofile", "mobile_accounts.add_mobileuserprofile"))
+    )
+
+
+@transaction.atomic
+def provision_mobile_user(actor, *, full_name, email, phone, reason):
+    if not can_provision(actor):
+        raise PermissionDenied
+    reason = checked_reason(reason)
+    full_name = " ".join(full_name.split())
+    if len(full_name) > 150 or not any(c.isalpha() for c in full_name):
+        raise ValidationError("Informe um nome válido de até 150 caracteres.")
+    email = email.strip().casefold()
+    validate_email(email)
+    if len(email) > 254:
+        raise ValidationError("Endereço de e-mail inválido.")
+    phone = phone.strip()
+    MobileUserProfile._meta.get_field("phone").clean(phone, None)
+    if not phone.isascii():
+        raise ValidationError("Informe o telefone com dígitos de 0 a 9.")
+    try:
+        require_access()
+    except MobileAccessError as exc:
+        raise ValidationError("Configuração mobile indisponível ou em manutenção.") from exc
+
+    duplicate = "Já existe uma conta com este e-mail ou telefone."
+    if duplicate_identity(email, phone) or MobileUserProfile.objects.filter(
+        Q(phone=phone) | Q(mobile_email__iexact=email)
+    ).exists():
+        raise ValidationError(duplicate)
+    user = new_mobile_identity(email, full_name)
+    try:
+        with transaction.atomic():
+            user.save(force_insert=True)
+            profile = MobileUserProfile.objects.create(
+                user=user, phone=phone, mobile_email=email, mobile_password_hash=make_password(None),
+            )
+    except IntegrityError as exc:
+        if duplicate_identity(email, phone):
+            raise ValidationError(duplicate) from exc
+        raise
+    issue_verification(profile)
+    MobileAdminEvent.objects.create(
+        operation=MobileAdminEvent.PROVISION, actor=actor, affected_user=profile.user,
+        reason=reason, previous_state={}, new_state={"approval_status": profile.approval_status},
+    )
+    return profile
 
 
 def _settings_state(config):

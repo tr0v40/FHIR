@@ -4,7 +4,7 @@ import secrets
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.hashers import make_password
+from django.contrib.auth.hashers import is_password_usable, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -65,16 +65,37 @@ def _issue(profile, purpose):
             "failures": 0,
         },
     )
-    deliver_on_commit(profile.mobile_email, SUBJECTS[purpose], token, minutes)
+    instructions = ""
+    if purpose == Purpose.VERIFY and not is_password_usable(profile.mobile_password_hash):
+        instructions = (
+            'Abra "Confirmar e-mail" no Telix Mobile e informe o código acima. '
+            'Após a aprovação administrativa, selecione "Esqueci minha senha" '
+            'e use o novo código recebido para definir sua senha exclusiva do aplicativo.'
+        )
+    deliver_on_commit(profile.mobile_email, SUBJECTS[purpose], token, minutes, instructions)
 
 
-def _duplicate(email, phone):
+def issue_verification(profile):
+    _issue(profile, Purpose.VERIFY)
+
+
+def duplicate_identity(email, phone):
     return (
         get_user_model().objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists()
         or MobileUserProfile.objects.filter(
             Q(mobile_email=email) | Q(phone=phone, mobile_email__isnull=False)
         ).exists()
     )
+
+
+def new_mobile_identity(email, full_name):
+    first, _, last = full_name.partition(" ")
+    user = get_user_model()(
+        username="tm_" + secrets.token_hex(24), email=email, first_name=first, last_name=last,
+        is_active=False, is_staff=False, is_superuser=False,
+    )
+    user.set_unusable_password()
+    return user
 
 
 @sensitive_variables()
@@ -85,16 +106,11 @@ def register(*, email, full_name, phone, password, terms_version, privacy_versio
     reserve_action("register", email, remote_addr, limit=3)
     if terms_accepted is not True or privacy_acknowledged is not True:
         raise MobileAccessError("invalid_consent")
-    first, _, last = full_name.partition(" ")
-    user = get_user_model()(
-        username="tm_" + secrets.token_hex(24), email=email, first_name=first, last_name=last,
-        is_active=False, is_staff=False, is_superuser=False,
-    )
-    user.set_unusable_password()
+    user = new_mobile_identity(email, full_name)
     _validate_password(password, user)
     # Mesmo custo de hash nos pedidos duplicados. Jamais atualizar um cadastro existente.
     encoded = make_password(password)
-    if _duplicate(email, phone):
+    if duplicate_identity(email, phone):
         return
     try:
         with transaction.atomic():
@@ -110,10 +126,10 @@ def register(*, email, full_name, phone, password, terms_version, privacy_versio
                 whatsapp_marketing_opt_in=whatsapp_marketing_opt_in,
                 email_opt_in_updated_at=now, whatsapp_opt_in_updated_at=now,
             )
-            _issue(profile, Purpose.VERIFY)
+            issue_verification(profile)
     except IntegrityError:
         # Uma corrida nos índices únicos desfaz inclusive o User recém-criado.
-        if not _duplicate(email, phone):
+        if not duplicate_identity(email, phone):
             raise
 
 

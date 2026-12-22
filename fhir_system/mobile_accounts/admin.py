@@ -4,11 +4,15 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ActionForm
 from django.contrib.admin.options import IS_POPUP_VAR
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
+from django.urls import reverse
 
 from .administration import (
-    CONFIG_FIELDS, EXPORTS, apply_profile_action, can_operate, locked_settings, save_settings,
-    with_active_sessions,
+    CONFIG_FIELDS, EXPORTS, apply_profile_action, can_operate, can_provision, locked_settings,
+    provision_mobile_user, save_settings, with_active_sessions,
 )
 from .exports import export_profiles
 from .models import MobileAccessSettings, MobileAdminEvent, MobileUserProfile, ProfileOperation
@@ -112,6 +116,24 @@ class MobileAccessSettingsAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class MobileInvitationForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"
+
+    full_name = forms.CharField(label="Nome completo", max_length=150)
+    email = forms.EmailField(label="E-mail", max_length=254)
+    phone = forms.RegexField(
+        label="Celular / WhatsApp", regex=r"^\+[1-9][0-9]{7,14}$", max_length=16,
+        help_text="Use o formato internacional, com +, código do país e DDD, sem espaços.",
+    )
+    reason = forms.CharField(
+        label="Motivo", max_length=300,
+        help_text="Não inclua dados pessoais, clínicos ou credenciais.",
+    )
 
 
 @admin.register(MobileUserProfile)
@@ -309,7 +331,35 @@ class MobileUserProfileAdmin(admin.ModelAdmin):
         return obj.email_verified
 
     def has_add_permission(self, request):
-        return False
+        return can_provision(request.user)
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        if "_saveasnew" in request.POST:
+            raise PermissionDenied
+        if object_id is not None:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        if not self.has_add_permission(request) or IS_POPUP_VAR in request.GET:
+            raise PermissionDenied
+        form = MobileInvitationForm(request.POST if request.method == "POST" else None)
+        list_url = reverse("admin:mobile_accounts_mobileuserprofile_changelist", current_app=self.admin_site.name)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    profile = provision_mobile_user(request.user, **form.cleaned_data)
+                    self.log_addition(request, profile, "Criação de conta exclusiva Mobile.")
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                self.message_user(
+                    request, "Conta criada e convite agendado. A aprovação administrativa continua pendente.",
+                    messages.SUCCESS,
+                )
+                return redirect(list_url)
+        request.current_app = self.admin_site.name
+        return TemplateResponse(request, "admin/mobile_accounts/invite.html", {
+            **self.admin_site.each_context(request),
+            "opts": self.opts, "title": "Adicionar usuário", "form": form, "list_url": list_url,
+        })
 
     def has_change_permission(self, request, obj=None):
         return False

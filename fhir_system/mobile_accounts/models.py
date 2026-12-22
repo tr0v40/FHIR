@@ -342,10 +342,12 @@ class MobileLoginWindow(models.Model):
 
 class MobileAdminEvent(models.Model):
     INITIALIZE = "initialize"
+    PROVISION = "provision"
     CONFIGURE = "configure"
     OPERATIONS = ProfileOperation.choices + [
         (INITIALIZE, "Inicializar configuração"),
         (CONFIGURE, "Alterar configuração"),
+        (PROVISION, "Criar usuário exclusivo Mobile"),
     ]
     operation = models.CharField("Operação", max_length=32, choices=OPERATIONS)
     actor = models.ForeignKey(

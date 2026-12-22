@@ -1,0 +1,8 @@
+{% load admin_urls jazzmin %}
+{% if has_add_permission and not is_popup %}
+  {% get_jazzmin_ui_tweaks as ui %}
+  {% url cl.opts|admin_urlname:'add' as add_url %}
+  <a href="{% add_preserved_filters add_url %}" class="btn {{ ui.button_classes.success }}">
+    <i class="fa fa-plus-circle" aria-hidden="true"></i> Adicionar usuário
+  </a>
+{% endif %}
