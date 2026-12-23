@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load jazzmin %}
+{% block content_title %}{{ title }}{% endblock %}
+{% block breadcrumbs %}
+<ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{{ list_url }}">{{ opts.verbose_name_plural }}</a></li>
+  <li class="breadcrumb-item active">{{ title }}</li>
+</ol>
+{% endblock %}
+{% block content %}
+{% get_jazzmin_ui_tweaks as ui %}
+<div class="col-12 col-lg-8">
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="card-body">
+      <p>O convite é exclusivo do Telix Mobile. Para definir a senha pelo aplicativo, a pessoa precisa confirmar o e-mail e receber aprovação administrativa.</p>
+      {% if form.non_field_errors %}<div role="alert" class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="form-group">
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<small id="{{ field.auto_id }}_helptext" class="form-text text-muted">{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div role="alert" class="text-danger">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="card-footer">
+      <button type="submit" class="btn {{ ui.button_classes.success }}">Criar e enviar convite</button>
+      <a href="{{ list_url }}" class="btn {{ ui.button_classes.secondary }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
