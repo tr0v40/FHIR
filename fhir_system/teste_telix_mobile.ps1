@@ -51,4 +51,3 @@ raise SystemExit(0 if ok and not locked and allowed else 2)
     Remove-Item Env:TELIX_TEST_PASSWORD -ErrorAction SilentlyContinue
     Remove-Variable senha,cred,body,login,headers -ErrorAction SilentlyContinue
 }
-
