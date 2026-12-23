@@ -209,6 +209,11 @@ TIME_ZONE = 'America/Sao_Paulo'
 USE_I18N = True
 USE_TZ = True
 
+# SMTP exclusivo do Telix Mobile.
+TELIX_MOBILE_SMTP_FILE = (
+    "/home/telix/.config/telix-mobile/smtp.json"
+)
+
 # Chave Primária Padrão
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
